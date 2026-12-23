@@ -18,12 +18,12 @@ def viewer(sim):
 
     def keypress(code):
         key = chr(code) if 0 <= code < 128 else ""
-        if key and key in "12345":
+        if key and key in "123456789":
             sim.set_command(Command(EXPRESSIONS[int(key) - 1]))
         elif key == "R":
             sim.reset()
 
-    print("1–5:", *EXPRESSIONS, "  R: HOME")
+    print("1–9:", *EXPRESSIONS, "  R: HOME")
     with mj.viewer.launch_passive(sim.model, sim.data, key_callback=keys.put) as window:
         window.cam.azimuth = 115
         window.cam.elevation = -10

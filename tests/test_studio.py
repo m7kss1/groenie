@@ -80,6 +80,16 @@ def test_browser_and_mcp_share_a_robot(studio):
             np.testing.assert_allclose(matrices[:, :3], sim.data.xpos, atol=1e-6)
             sensors = (await http.get("/frame?sensors=1")).json()
             assert "body" not in sensors and "eye" in sensors
+            assert sensors["pet"] and not sensors["pet"]["present"]
+            for kind in ("walk", "say", "unknown"):
+                assert (await http.post("/control/event", json={"kind": kind})).status_code == 400
+            for kind in ("arrive", "start", "done"):
+                assert (await http.post("/control/event", json={"kind": kind})).status_code == 204
+                sim.advance(10)
+            assert sim.telemetry()["pet"]["attention"] == "Celebrating"
+            for mode in ("manual", "pet"):
+                assert (await http.post("/control/mode", json={"mode": mode})).status_code == 204
+                assert sim.desk.enabled == (mode == "pet")
             assert event["mouth"] == 0
             await http.post("/control/auto", json={"enabled": False})
             assert not sim.autonomous
@@ -97,6 +107,7 @@ def test_browser_and_mcp_share_a_robot(studio):
                 assert not (await client.call_tool("pose", {"expression": "curious"})).isError
                 sim.advance(100)
                 frame = (await http.get("/frame")).json()
+                assert frame["pet"] is None
                 assert frame["command"]["expression"] == "curious"
                 assert frame["joints_rad"]["head_roll"] < -0.1
                 assert frame["ring_rgb"][2] > 200

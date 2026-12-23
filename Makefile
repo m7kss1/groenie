@@ -6,6 +6,7 @@ WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
+	@echo "make desk-clip — Render a C10 desk companion session in MuJoCo"
 	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in C10 MuJoCo"
 	@echo "make hardware-kit — Generate and check the C10 fit kit, assembly and digital twin"
 	@echo "make hardware-fw — Compile OpenRB and XIAO firmware without flashing"
@@ -119,3 +120,7 @@ navigate: hardware-model
 
 navigate-clip: hardware-model
 	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.avoidance
+
+.PHONY: desk-clip
+desk-clip: hardware-model
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.desk_clip

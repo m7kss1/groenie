@@ -57,12 +57,12 @@ class Cameras:
             seen.add("a striped panel")
         return seen
 
-    def aim_at_ball(self):
-        """One visual correction using the orange blob and the eye orientation."""
+    def ball_bearing(self):
+        """World angles in degrees from the orange blob and the eye orientation."""
         rgb = self.pixels("head_camera")
         rows, cols = self._orange(rgb)
         if len(rows) < 64:
-            return False
+            return None
         height, width = rgb.shape[:2]
         fovy = self.sim.model.camera("head_camera").fovy[0]
         focal = height / (2 * math.tan(math.radians(fovy) / 2))
@@ -71,9 +71,14 @@ class Cameras:
         x, y, z = rotation @ ray
         yaw = math.degrees(math.atan2(x, -y))
         pitch = math.degrees(math.atan2(z, math.hypot(x, y)))
-        self.sim.set_command(
-            Command("idle", float(np.clip(yaw, -40, 40)), float(np.clip(pitch, -12, 12)))
-        )
+        return float(np.clip(yaw, -40, 40)), float(np.clip(pitch, -12, 12))
+
+    def aim_at_ball(self):
+        """One visual correction using the orange blob and the eye orientation."""
+        angles = self.ball_bearing()
+        if angles is None:
+            return False
+        self.sim.set_command(Command("idle", *angles))
         return True
 
     def close(self):

@@ -35,6 +35,7 @@ class Simulation:
         ):
             raise ValueError("MJCF and firmware axis map or HOME disagree")
         self.motors = Motors(self, drive) if drive is not None else None
+        self.desk = None
         self.reset()
 
     def reset(self):
@@ -48,10 +49,17 @@ class Simulation:
         self.push_ticks = 0
         self.next_push = 0.0
         self.push_direction = -1
+        if self.desk:
+            self.desk.reset()
         self._write()
         mj.mj_forward(self.model, self.data)
 
     def set_command(self, command, *, restart=True):
+        if self.desk:
+            self.desk.enabled = False
+        self._select(command, restart)
+
+    def _select(self, command, restart=False):
         if restart or command.expression != self.command.expression:
             self.started = self.data.time
         self.command = command
@@ -70,6 +78,8 @@ class Simulation:
 
     def advance(self, ticks=1):
         for _ in range(ticks):
+            if self.desk and self.desk.enabled:
+                self._select(self.desk.tick())
             # The local host resends its selected pose on each control tick.
             gyro = self.data.sensor("gyro").data
             self.controller.tick(
@@ -121,6 +131,7 @@ class Simulation:
             "time_s": round(data.time, 3),
             "command": asdict(self.command),
             "autonomous": self.autonomous,
+            "pet": self.desk.pet.status(data.time) if self.desk and self.desk.enabled else None,
             "joints_rad": dict(zip(self.controller.names, data.qpos[self.qaddr].round(5).tolist())),
             "ring_rgb": (self.controller.ring * 255).round().astype(int).tolist(),
             "imu": {

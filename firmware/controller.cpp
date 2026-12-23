@@ -22,12 +22,12 @@ struct Pose {
     float yaw = 0, pitch = 0, cant = 0, reach = 0;
     float drop_mm = 0, lean = 0, bank = 0;
     float rgb[3] = {.78f, .97f, .10f};
-    float brightness = 1, blink = 0, speech = 0;
+    float brightness = 1, blink = 0, jaw = 0;
 };
 
 bool fresh(const GroenieInput &in) {
     return in.packet_age >= 0 && in.packet_age <= .35f &&
-           in.expression >= IDLE && in.expression <= ALERT &&
+           in.expression >= IDLE && in.expression <= SAD &&
            in.elapsed >= 0 && std::isfinite(in.elapsed) &&
            std::isfinite(in.yaw) && std::isfinite(in.pitch) &&
            std::isfinite(in.gyro_x) && std::isfinite(in.gyro_y) && std::isfinite(in.speech) && std::isfinite(in.load_delta);
@@ -84,7 +84,7 @@ Pose perform(GroenieState &s, const GroenieInput &in) {
 
     // One shared breath across the legs, neck and light. The head leads the torso.
     const float breath = sin(1.98f*clock + .32f*sin(.77f*clock));
-    if (in.autonomous) {
+    if (in.autonomous && in.expression != REST && in.expression != SLEEPING) {
         p.drop_mm += 1.6f*breath;
         p.pitch += .022f*sin(1.98f*clock-.52f) + .014f*sin(3.1f*clock);
         p.reach += .034f*breath;
@@ -142,6 +142,46 @@ Pose perform(GroenieState &s, const GroenieInput &in) {
             p.rgb[0] = 1; p.rgb[1] = .31f; p.rgb[2] = .06f;
             break;
         }
+        case REST: {
+            // A quiet desk posture. The attention policy chooses when to look up.
+            if (in.autonomous) {
+                p.reach += .012f*breath;
+                p.drop_mm += .54f*breath;
+                p.cant += .011f*sin(.77f*clock);
+                p.brightness = .83f + .06f*breath;
+            }
+            break;
+        }
+        case GREET: {
+            float rise = beat(t, 0, .35f, .22f, .64f);
+            float nod = beat(t, .39f, .19f, .07f, .38f);
+            p.reach += .11f*nod - .065f*rise;
+            p.pitch += .12f*rise - .24f*nod;
+            p.drop_mm += 3.2f*nod - 3.5f*rise;
+            p.cant += .17f*beat(t, .63f, .34f, .35f, .57f);
+            p.jaw = .80f*beat(t, .26f, .25f, .68f, .44f);
+            break;
+        }
+        case SLEEPING: {
+            float settle = ease(t/1.35f);
+            float slow = sin(1.29f*clock);
+            p.pitch -= (.30f + .012f*slow)*settle;
+            p.cant += .10f*settle;
+            p.reach -= .095f*settle;
+            p.drop_mm += (4.4f + .66f*slow)*settle;
+            p.brightness = 1 - settle*(.95f + .024f*slow);
+            break;
+        }
+        case SAD: {
+            float sigh = beat(t, .14f, .67f, .72f, .90f);
+            p.pitch -= .26f*sigh;
+            p.drop_mm += 4.1f*sigh;
+            p.cant -= .13f*sigh;
+            p.reach -= .08f*sigh;
+            p.rgb[0] = 1; p.rgb[1] = .37f; p.rgb[2] = .10f;
+            p.brightness *= 1 - .46f*sigh;
+            break;
+        }
     }
     // React to an unexpected unloading of either foot, regardless of the source.
     if (std::abs(in.load_delta) > 6.6f && s.startle_age > 1.1f) {
@@ -172,7 +212,7 @@ Pose perform(GroenieState &s, const GroenieInput &in) {
     if (clock >= s.blink_at + .18f) s.blink_at = clock + 2.6f + 3.1f*random01(s);
     float blink = in.autonomous ? beat(clock, s.blink_at, .055f, .02f, .105f) : 0;
     p.blink = blink;
-    p.speech = voice;
+    p.jaw = std::max(p.jaw, voice);
     p.brightness *= (1 - .48f*blink) * (1 - .28f*voice);
     return p;
 }
@@ -246,7 +286,7 @@ void groenie_tick(GroenieState *s, const GroenieInput *input, float dt) {
         goal[pan] = clamp(p.yaw, -.88f, .88f);
         goal[roll] = clamp(p.cant, -.29f, .29f);
     }
-    s->mouth += (p.speech - s->mouth)*std::min(1.f, dt*(p.speech > s->mouth ? 32 : 12));
+    s->mouth += (p.jaw - s->mouth)*std::min(1.f, dt*(p.jaw > s->mouth ? 32 : 12));
     // 12 degree swept CAD envelope. Keep a little margin at both stops.
     goal[mouth] = .187f*s->mouth;
     const int steps = static_cast<int>(std::ceil(dt/.01f));

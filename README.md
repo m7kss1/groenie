@@ -1,6 +1,6 @@
 # Groenie
 
-[![Groenie CI](https://github.com/m7kss1/groenie/actions/workflows/sim.yml/badge.svg?branch=main)](https://github.com/m7kss1/groenie/actions/workflows/sim.yml)
+[![Groenie CI](https://github.com/m7kss1/groenie/actions/workflows/sim.yml/badge.svg?branch=feature%2Fwalking)](https://github.com/m7kss1/groenie/actions/workflows/sim.yml)
 [![Interactive model](https://img.shields.io/badge/GitHub_Pages-3D_model-faff69?labelColor=191919)](https://m7kss1.github.io/groenie/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-eee?labelColor=191919)](LICENSE)
 
@@ -9,6 +9,26 @@ Groenie is a robot cat for [GroeneAI](https://github.com/groeneai), the coding a
 [**Rotate the 3D model**](https://m7kss1.github.io/groenie/) · [**Download the head kit**](https://m7kss1.github.io/groenie/Groenie-C09-head.zip) · [**Read the assembly guide**](model/C09/Head-NL.pdf)
 
 [![Groenie C09 in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
+
+## Desk pet
+
+Start the [MuJoCo studio](#quick-start) and select **I'm here**. Groenie lifts his head, smiles and settles down. Drag on the dotted pad or use the arrow keys to offer a virtual hand. **Step away** makes him watch you leave and, if nothing else happens, fall asleep in seven seconds.
+
+**Move ball** slides the orange target in the eye camera. The [companion](groenie/desk.py) sees its bearing in RGB frames, loses interest when the ball stops and lets go of a lost target. Covering the camera in the test prevents the reaction. Person and hand cues come from the panel. No webcam, microphone, Nerve or language model is required.
+
+The studio uses C09. Run `make desk-clip` for a 35-second C10 session with the same controller, eye feed and simulated events in `build/C10/desk.mp4`. Both versions keep their feet planted. Walking remains a separate experiment until edge detection and fall protection are validated.
+
+### Task reactions
+
+Try **Start**, **Done** and **Failed** in the panel. To report a real local job, leave the studio running in Desk pet mode and wrap a command in another terminal.
+
+```bash
+integrations/with-groenie make test
+```
+
+The optional [shell wrapper](integrations/with-groenie) uses curl to post only `start`, `done` or `failed` to loopback. It preserves the command's output and exit status, even if the simulator is offline. Set `GROENIE_PORT` to match a custom studio port. An agent can also POST `{"kind":"done"}` as JSON to `http://127.0.0.1:8765/control/event`. There is one shared task slot. An unfinished task expires after 90 seconds of simulation time. Automatic subscription to GroeneAI jobs is outside this prototype.
+
+The pet chooses one focus per tick. New input can interrupt a gesture. A job briefly draws attention to the screen, then waits quietly. Social contact affects how often Groenie checks in. After a result, his head slowly returns to its usual height. Simulated energy controls when he dozes off. The `pet` field of `observe()` shows the current focus and these short-term values. Reset clears them. **Manual** or an explicit MCP pose takes control until you select **Desk pet** or reset.
 
 ## C10 · Walking and bench hardware
 
@@ -31,7 +51,7 @@ On Ubuntu with [uv](https://docs.astral.sh/uv/) installed, run the following in 
 ```bash
 sudo apt-get update
 sudo apt-get install -y git build-essential cmake libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglfw3
-git clone https://github.com/m7kss1/groenie.git
+git clone --branch feature/walking https://github.com/m7kss1/groenie.git
 cd groenie
 make sim
 ```
@@ -39,9 +59,9 @@ make sim
 Open [localhost:8765](http://127.0.0.1:8765/). The first launch builds the C++17 library and installs the locked Python 3.12 environment. Set `PORT=8770` to change the port. On Linux the renderer uses EGL. Try `LIBGL_ALWAYS_SOFTWARE=1 make sim` on a machine without a GPU.
 
 - Drag to rotate, scroll to zoom, or select **Remove shell** to inspect the linkage.
-- Select **Nudge** and watch the two foot loads. Turn off **Idle motion** to isolate the response.
+- Select **Nudge** and watch the two foot loads. In **Manual**, turn off **Idle motion** to isolate the response.
 - Open **Servos** to see estimated voltage, torque and both input and winding current.
-- Select **Find ball** to aim the camera at the orange calibration ball.
+- In **Manual**, select **Find ball** to aim the camera at the orange calibration ball.
 
 ![Local MuJoCo studio](docs/studio.png)
 
@@ -68,7 +88,7 @@ Merge [integrations/nerve.yaml](integrations/nerve.yaml) into the local [Nerve c
 | `make test` | CTest, Ruff and pytest, including the browser API and MCP |
 | `make check` | Ten seconds of physics without rendering |
 | `make demo` / `make clip` | Camera images and telemetry in `build/demo` or a local MP4 |
-| `make viewer` | Native MuJoCo window. Keys 1–5 change expression and R resets |
+| `make viewer` | Native MuJoCo window. Keys 1–9 change expression and R resets |
 | `make motion` | Three ten-second traces in `build/motion.csv` |
 | `make fit` / `make mass` | Hardware clearance checks or link inertia estimates |
 | `make head` | Six 3MF plates, an English guide and vinyl template in `build/Groenie-C09-Head-NL.zip` |

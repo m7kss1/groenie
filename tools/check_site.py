@@ -1,0 +1,68 @@
+"""Exercise the actual Pages bundle under a project subpath with no studio."""
+
+import os
+import shutil
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from zipfile import ZipFile
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify(base):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("CHROME_PATH") or shutil.which("google-chrome"),
+            args=["--enable-unsafe-swiftshader"],
+        )
+        page = browser.new_page(viewport={"width": 1366, "height": 910}, reduced_motion="reduce")
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+        # Keep CI deterministic if the campaign font host is unavailable.
+        page.route("https://clickhouse.com/**", lambda route: route.abort())
+        page.goto(base)
+        page.wait_for_selector("#robot:visible", timeout=20000)
+        assert page.locator("html").get_attribute("lang") == "en"
+        assert not page.locator("audio,video,iframe,form,input").count()
+        page.get_by_role("button", name="Play motion").click()
+        page.get_by_role("button", name="Pause motion").click()
+        model = page.locator("#robot")
+        page.wait_for_timeout(500)
+        exterior = model.screenshot()
+        page.get_by_role("button", name="Remove shell").click()
+        page.wait_for_timeout(500)
+        assert model.screenshot() != exterior
+        model.press("ArrowRight")
+        page.wait_for_timeout(500)
+        model.press("Home")
+        page.get_by_role("button", name="Show shell").click()
+        for link in page.locator('a[href^="#"]').all():
+            assert page.locator(link.get_attribute("href")).count() == 1
+        for width in (320, 390, 768, 1024, 1440):
+            page.set_viewport_size({"width": width, "height": 850})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        assert page.request.get(base + "assembly.pdf").body().startswith(b"%PDF")
+        with page.expect_download() as download:
+            page.get_by_role("link", name="Download head kit").click()
+        with ZipFile(download.value.path()) as kit:
+            assert kit.testzip() is None
+            assert len([n for n in kit.namelist() if n.endswith(".3mf")]) == 6
+            assert kit.read("Head-NL.pdf") == (ROOT / "model/C09/Head-NL.pdf").read_bytes()
+        assert not errors, errors
+        browser.close()
+
+
+if __name__ == "__main__":
+    handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT / "build"))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            verify(f"http://127.0.0.1:{server.server_port}/pages/")
+        finally:
+            server.shutdown()
+    print("WebGL, five viewport sizes, navigation and downloads passed.")

@@ -1,0 +1,71 @@
+.DEFAULT_GOAL := help
+RUN = uv run --locked python -m groenie
+PORT ?= 8765
+
+.PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
+help:
+	@echo "make site     — Build the static 3D demo and assembly downloads in build/pages"
+	@echo "make site-check — Exercise the Pages build in Chromium"
+	@echo "make head     — Bundle the first C09 head assembly in build/Groenie-C09-Head-NL.zip"
+	@echo "make motion   — Compare the legacy PD and XL330 drives in build/motion.csv"
+	@echo "make fit      — Check C09 part clearance and mouth travel"
+	@echo "make sim      — Run the studio and MCP on 127.0.0.1:$(PORT)"
+	@echo "make sim TAILNET=1 — Share just the studio over Tailscale"
+	@echo "make viewer   — Open the native MuJoCo viewer"
+	@echo "make demo     — Render all views and telemetry in build/demo"
+	@echo "make clip     — Save a motion clip to build/Groenie-C09.mp4"
+	@echo "make check    — Simulate ten seconds without rendering"
+	@echo "make firmware — Build the C++ controller and host adapter"
+	@echo "make mass     — Estimate the mass and inertia of the printed links"
+	@echo "make export   — Export a standalone positional model to build/groenie.mjb"
+	@echo "make test     — Check the controller, physics, vision and MCP"
+
+motion: firmware
+	uv run --locked python -m groenie.motion
+
+fit: firmware
+	uv run --locked --with manifold3d==4.0.0 python -m model.C09.check_fit
+
+setup: firmware
+	uv sync --locked
+
+firmware:
+	cmake -S firmware -B build/firmware -DGROENIE_HOST=ON
+	cmake --build build/firmware --parallel
+
+sim: firmware
+	$(RUN) studio --port $(PORT) $(if $(filter 1,$(TAILNET)),--tailnet)
+
+viewer: firmware
+	$(RUN) viewer
+
+demo: firmware
+	$(RUN) demo --expression curious --yaw 12 --pitch -2
+
+check: firmware
+	$(RUN) check --seconds 10
+
+export:
+	$(RUN) export --out build
+
+mass:
+	uv run --locked python -m groenie.mass
+
+test: firmware
+	ctest --test-dir build/firmware --output-on-failure
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09
+	uv run --locked python -m pytest -q
+
+clip: firmware
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m groenie.clip
+
+.PHONY: site site-check head
+head:
+	python3 model/C09/head_kit.py
+
+site: firmware
+	uv run --locked python -m tools.build_site
+
+site-check: site
+	uv run --no-project --python 3.12 --with playwright==1.66.1 python tools/check_site.py

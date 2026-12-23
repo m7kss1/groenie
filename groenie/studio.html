@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groenie · MuJoCo</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#16362c;--paper:#f8f9f5;--rule:#d8dfd8;--lime:#c8f437;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+body{margin:0;background:#edf0ea;color:var(--ink);font:15px Arial,sans-serif}
+header,main{max-width:1160px;margin:auto;padding:0 28px}
+header,.brand,.status,.row,.views,.labels{display:flex;align-items:center}
+header,.row,.labels{justify-content:space-between}
+header{height:80px}
+.brand{font-size:26px;font-weight:700;letter-spacing:-1.3px;gap:11px}
+small,.metric,.status,output,.labels,figcaption{font:12px var(--mono);letter-spacing:.02em}
+small{padding:4px 8px;border:1px solid #bec9c0;border-radius:4px;margin-left:4px}
+.status{gap:9px}
+.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#da8540}
+.status.live:before{background:#218959;box-shadow:0 0 0 4px #d1e8d7}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;padding-bottom:24px}
+section,aside{border-radius:18px;overflow:hidden;border:1px solid #d5ded6}
+section{background:#dfe6e2;display:flex;flex-direction:column;justify-content:center;position:relative}
+figure{margin:0}
+.stage{position:relative;display:grid;flex:1;align-items:center}
+.stage img,.stage canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;grid-area:1/1}
+.stage canvas{touch-action:none;cursor:grab;min-width:0}
+.stage canvas:active{cursor:grabbing}
+.stage [hidden]{display:none}
+.stage{grid-template-columns: minmax(0,1fr)}
+.overlay{pointer-events:none}
+#nudge{position:absolute;top:18px;right:17px;border-color:#adbbb5;background:#f8f9f56b}
+#cutaway{position:absolute;bottom:15px;right:15px;font-size:12px;padding:8px 10px;border-color:#adbbb5}
+#cutaway[aria-pressed=false]{background:#f8f9f56b}
+#nudge:hover{background:#fff}
+#nudge:active{transform:translateY(2px)}
+.controls{display:flex;gap:6px}
+.controls button{flex-grow:1;padding:9px 5px;font-size:13px}
+#fps{font:11px var(--mono);color:#4e655a}
+#body{background:#dfe6e2}
+#world{z-index:0}
+@media(max-width:500px){#nudge{right:10px;top:10px;font-size:12px;padding:8px}}
+.overlay{position:absolute;top:24px;left:23px}
+h1,h2{margin:0;font-size:19px;letter-spacing:-.6px}
+.metric{display:block;margin-top:6px;color:#4e655a}
+.views{background:var(--paper);padding:14px 18px;gap:4px;justify-content:center}
+button,input{font:inherit;color:inherit}
+button{border-radius:8px;border:1px solid var(--rule);background:transparent;padding:10px 13px;font-size:14px;cursor:pointer;transition:background .15s}
+button:hover{background:#e5ebe3}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid #269466}
+button[aria-pressed=true] i{background:var(--lime)}
+.views button{border:0}
+aside{min-width:0;padding:21px;background:var(--paper);display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+h2{font-size:18px}
+#error{color:#9e3b18;font-size:13px;margin:6px 0 0}
+#error:empty{display:none}
+#find,#reset{border:0;font-size:13px;padding:5px 8px}
+#expressions{display:flex;gap:6px;flex-wrap:wrap;margin-top:13px}
+#expressions button{display:flex;align-items:center;gap:7px;flex-grow:1;justify-content:center}
+#expressions i{width:9px;height:9px;border-radius:50%;display:block}
+label{display:grid;grid-template-columns:70px 1fr 38px;align-items:center;gap:12px;margin:14px 0 0;font-size:14px}
+output{text-align:right}
+input[type=range]{width:100%;accent-color:var(--ink);margin:0;cursor:grab}
+.block{padding-top:14px;border-top:1px solid var(--rule)}
+.sensors{display:grid;grid-template-columns:16fr 9fr;gap:12px;margin-top:10px}
+#eye,#grid{width:100%;display:block;aspect-ratio:16/9;border-radius:9px;background:#102e27}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;padding:6px;gap:3px}
+#grid span{border-radius:2px;background:#25403b}
+figcaption{margin-bottom:7px;color:#4e655a}
+.labels{letter-spacing:0;font-size:12px}
+.labels+.labels{margin-top:10px}
+.labels span{color:#51665a}
+.labels b{font-weight:500}
+@media(min-width:950px) and (max-width:1100px){
+  main{grid-template-columns:1fr 378px} aside{padding:18px}
+}
+@media(max-width:949px){
+  header,main{max-width:650px;padding-inline:14px}
+  header{height:64px}.brand{font-size:21px;gap:5px}.brand svg{width:36px}
+  main{grid-template-columns:1fr;gap:12px}
+  small{display:none}.overlay{top:12px;left:12px}.overlay h1{font-size:14px}
+  .views{padding:8px 4px;gap:1px}.views button{padding:9px;font-size:13px}
+  .metric,.status{font-size:11px}aside{padding:18px}
+}
+#drive{position:absolute;bottom:15px;left:15px;padding:8px 10px;background:var(--ink);color:white;border-color:var(--ink);font-size:12px}
+#rail{font:12px var(--mono);color:var(--lime)}
+#drives{width:580px;max-width:96vw;max-height:92dvh;background:var(--paper);border:0;border-radius:20px;padding:23px;color:var(--ink);box-shadow:0 12px 80px #0f231e44}
+#drives::backdrop{background:#0b211d55}
+#drives button{font-size:20px;padding:1px 8px}
+#drives table{width:100%;border-collapse:collapse;font:13px var(--mono);font-variant-numeric:tabular-nums}
+#drives td,#drives th{padding:6px 3px;text-align:right;border-bottom:1px solid var(--rule)}
+#drives th:first-child,#drives td:first-child{text-align:left;font:13px Arial,sans-serif}
+#drives th{font-weight:400;color:#526962}
+#drives tr.hit{background:#ffdfab}
+#drives tr.metal td:nth-child(2){font-weight:bold;color:#14764e}
+#drives p{font-size:13px;line-height:1.4;margin:12px 0 0}
+#drives #summary{background:#e2eddc;border-radius:8px;padding:9px;margin:12px 0;font:13px/1.5 var(--mono)}
+@media(max-width:500px){
+ #drives-title{font-size:16px}#drives{padding:14px 9px}#drives table,#drives th:first-child,#drives td:first-child{font-size:11px}
+ #drives p,#drives #summary{font-size:12px}
+ #drive{left:8px}#cutaway{right:8px}
+}
+</style>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 48 42" width="46" role="img" aria-label="Groenie">
+      <path d="M3 21 5 5Q6 1 11 4L20 10H29L38 4Q43 1 44 6L46 23Q47 39 29 39H20Q2 39 3 21" fill="#16362c"/>
+      <circle cx="16" cy="22" r="6" fill="none" stroke="#c8f437" stroke-width="3"/>
+      <path d="M12 11 43 20" fill="none" stroke="#0c1a17" stroke-width="2.8"/>
+      <path d="M25 15Q32 13 40 16Q40 29 32 29Q25 28 25 15" fill="#0c1a17"/>
+      <path d="M29 19 35 25 M35 19 29 25" stroke="#fff5cc" stroke-linecap="round" stroke-width="2"/>
+      <path d="M20 30 Q22 33 24 30 Q26 33 28 30" stroke="#fff5cc" fill="none" stroke-width="2"/>
+    </svg>
+    Groenie <small>XL330 / C09</small>
+  </div>
+  <div class="status" id="status">MuJoCo · starting</div>
+</header>
+<main>
+  <section>
+    <div class="stage">
+      <img id="body" alt="Groenie in MuJoCo">
+      <canvas id="world" hidden width="640" height="640" title="Drag to rotate and scroll to zoom."></canvas>
+      <button id="drive" hidden aria-haspopup="dialog">Servos · <span id="rail"></span></button>
+      <button id="cutaway" aria-pressed="false">Remove shell</button>
+      <button id="nudge">Nudge</button>
+      <div class="overlay"><h1>Simulation</h1><span class="metric" id="time">0.00 s</span><span id="fps"></span></div>
+    </div>
+    <nav class="views" id="views" aria-label="View">
+      <button value="portrait" aria-pressed="true">Three-quarter</button>
+      <button value="front">Front</button>
+      <button value="side">Side</button>
+      <button value="rear">Back</button>
+    </nav>
+  </section>
+  <aside>
+    <div>
+      <div class="row"><h2>Expression</h2><button id="reset">↺ Reset</button></div>
+      <div id="expressions">
+        <button value="idle" aria-pressed="true"><i style="background:#b4d935"></i>Idle</button>
+        <button value="curious"><i style="background:#20c6b8"></i>Curious</button>
+        <button value="working"><i style="background:#52a1eb"></i>Thinking</button>
+        <button value="success"><i style="background:#2cc856"></i>Success</button>
+        <button value="alert"><i style="background:#fe683b"></i>Alert</button>
+      </div>
+    </div>
+    <div class="block">
+      <div class="controls">
+        <button id="auto" aria-pressed="true" title="Let Groenie look around and shift its weight">Idle motion</button>
+        <button id="follow" aria-pressed="false" title="Move the pointer or your finger across the robot view">Follow pointer</button>
+      </div>
+      <label>Yaw<input id="yaw" type="range" min="-40" max="40" value="0"><output id="y">0°</output></label>
+      <label>Pitch<input id="pitch" type="range" min="-12" max="12" value="0"><output id="p">0°</output></label>
+    </div>
+    <div class="block">
+      <div class="row"><h2>Sensors</h2><button id="find">◎ Find ball</button></div>
+      <div id="error" role="alert"></div>
+      <div class="sensors">
+        <figure><figcaption>RGB · 640 × 360</figcaption><img id="eye" alt="Robot camera"></figure>
+        <figure><figcaption>ToF · 8 × 8</figcaption><div id="grid" aria-label="Range sensor"></div></figure>
+      </div>
+    </div>
+    <div class="block">
+      <div class="labels"><span>Jaw angle</span><b id="jaw">—</b></div>
+      <div class="labels"><span>Nearest point</span><b id="range">—</b></div>
+      <div class="labels"><span>Feet L / R</span><b id="feet">—</b></div>
+      <div class="labels"><span>Trunk IMU</span><b id="accel">—</b></div>
+      <div class="labels"><span>Head IMU</span><b id="head">—</b></div>
+    </div>
+  </aside>
+</main>
+<dialog id="drives" aria-labelledby="drives-title">
+  <div class="row"><h2 id="drives-title">Servos XL330 · BAM M6 estimates</h2><button id="closeDrives" aria-label="Close">×</button></div>
+  <div id="summary"></div>
+  <table>
+    <thead><tr><th>Joint</th><th>Gear</th><th>Input, A</th><th>Motor, A</th><th>N·m</th></tr></thead>
+    <tbody id="channels"></tbody>
+  </table>
+  <p>MG means metal gears, PG means plastic. Orange highlights an active 1 A input limit on an MG servo. Winding current may exceed 1 A. Torque is signed by joint direction.</p>
+</dialog>
+<script>
+const $ = id => document.getElementById(id)
+let view='portrait', expression='idle', pending=0, version=0
+let webView, following=false, auto=true
+function fallback() {
+  $('cutaway').hidden=true
+  webView=null
+  $('world').hidden=true
+  $('body').hidden=false
+  $('fps').textContent='Server frames'
+}
+import('/viewer.js?v=C09').then(async ({showRobot})=>{
+  webView=await showRobot($('world'), fps=>{
+    $('fps').textContent=fps+' FPS'
+    $('body').hidden=true
+  },fallback)
+  webView(view)
+}).catch(e=>{console.warn(e);fallback()})
+const cells=Array.from({length:64},()=> $('grid').appendChild(document.createElement('span')))
+function select(group,value) {
+  for (const b of $(group).children) b.setAttribute('aria-pressed', b.value===value)
+}
+async function control(action, data={}) {
+  pending++
+  version++
+  $('error').textContent=''
+  try {
+    const res=await fetch('/control/'+action,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+    })
+    if(!res.ok){
+      const err=await res.json().catch(()=>null)
+      throw Error(err?.error||'Command failed. Check your connection.')
+    }
+  } catch(e) { $('error').textContent=e.message }
+  finally {pending--;version++}
+}
+function angles() {
+  $('y').value=$('yaw').value+'°'
+  $('p').value=$('pitch').value+'°'
+}
+let aiming=false
+let nextAim
+async function aim(yaw,pitch){
+  nextAim={yaw,pitch}
+  if(aiming)return
+  aiming=true
+  while(nextAim){
+    const target=nextAim
+    nextAim=null
+    await Promise.all([control('aim',target), new Promise(r=>setTimeout(r,36))])
+  }
+  aiming=false
+}
+function follow(on) {
+  following=on
+  $('follow').setAttribute('aria-pressed',on)
+  $('world').style.cursor=on?'crosshair':''
+}
+for (const b of $('views').children) b.onclick=()=>{
+  view=b.value
+  select('views',view)
+  webView?.(view)
+}
+for (const b of $('expressions').children) b.onclick=()=>{
+  expression=b.value
+  select('expressions',expression)
+  control('pose',{expression,yaw:+$('yaw').value,pitch:+$('pitch').value})
+}
+$('yaw').oninput=$('pitch').oninput=()=>{
+  follow(false)
+  angles()
+  aim(+$('yaw').value,+$('pitch').value)
+}
+$('auto').onclick=()=>{
+  auto=!auto
+  $('auto').setAttribute('aria-pressed',auto)
+  control('auto',{enabled:auto})
+}
+$('follow').onclick=()=>{
+  follow(!following)
+  if (following) $('views').children[1].click()
+  else aim(0,0)
+}
+const stage=document.querySelector('.stage')
+function point(e) {
+  if(!following || e.target.closest('button'))return
+  e.stopPropagation()
+  const b=stage.getBoundingClientRect()
+  const dx=2*(e.clientX-b.left)/b.width-1, dy=2*(e.clientY-b.top)/b.height-1
+  $('yaw').value=Math.round(40*dx)
+  $('pitch').value=Math.round(-12*dy)
+  angles()
+  aim(+$('yaw').value,+$('pitch').value)
+}
+stage.addEventListener('pointermove',point,true)
+stage.addEventListener('pointerdown',point,true)
+$('cutaway').onclick=()=>{
+  const active=$('cutaway').getAttribute('aria-pressed')!=='true'
+  $('cutaway').setAttribute('aria-pressed',active)
+  $('cutaway').textContent=active?'Show shell':'Remove shell'
+}
+$('nudge').onclick=()=>control('nudge')
+$('find').onclick=()=>{follow(false);control('find_ball')}
+$('reset').onclick=()=>{
+  nextAim=null
+  follow(false)
+  control('reset')
+  webView?.(view)
+}
+const formatIMU = v => v.map(x=>x.toFixed(2)).join('  ')+' m/s²'
+const driveNames={
+  hip_yaw:'Hip yaw', hip_roll:'Hip roll', hip_pitch:'Hip pitch', knee:'Knee', ankle:'Ankle',
+  neck_pitch:'Neck pitch',head_pitch:'Head pitch',head_yaw:'Yaw',head_roll:'Head roll',mouth:'Jaw'
+}
+const num=(n,d=2)=>Number(n.toFixed(d)).toFixed(d)
+$('drive').onclick=()=>$('drives').showModal()
+$('closeDrives').onclick=()=>$('drives').close()
+function updateDrives(d){
+  $('drive').hidden=!d
+  if(!d)return
+  $('rail').textContent=num(d.bus_V)+' V'
+  if(!$('drives').open)return
+  $('summary').textContent='Supply '+num(d.source_V)+' V · Bus '+num(d.bus_V)+' V · Delay '+d.delay_ms+' ms'
+  const table=$('channels')
+  Object.keys(d.supply_A).forEach((key,i)=>{
+    const row=table.rows[i] || table.insertRow()
+    const gear=d.metal.includes(key)
+    const side=key.startsWith('left_')?'L · ':key.startsWith('right_')?'R · ':''
+    const axis=side+driveNames[key.replace(/^(left|right)_/,'')]
+    row.classList.toggle('metal',gear)
+    row.classList.toggle('hit',d.limited.includes(key))
+    const values=[axis,gear?'MG':'PG',num(d.supply_A[key]),num(d.phase_A[key]),num(d.torque_Nm[key],3)]
+    values.forEach((v,j)=>{const cell=row.cells[j] || row.insertCell(); if(cell.textContent!==v)cell.textContent=v})
+  })
+}
+async function refresh(){
+  const stamp=version,angle=view
+  try {
+    const data=await (await fetch('/frame?view='+angle+(webView?'&sensors=1':''))).json()
+    $('status').className='status live'
+    $('status').textContent='MuJoCo · running'
+    if (data.body && view===angle) $('body').src='data:image/jpeg;base64,'+data.body
+    $('eye').src='data:image/jpeg;base64,'+data.eye
+    $('time').textContent=data.time_s.toFixed(2)+' s'
+    updateDrives(data.drive)
+    $('jaw').textContent=(data.joints_rad.mouth*180/Math.PI).toFixed(1)+'°'
+    $('feet').textContent=data.feet_N.map(x=>x.toFixed(2)).join(' / ')+' N'
+    $('accel').textContent=formatIMU(data.imu.accel)
+    $('head').textContent=formatIMU(data.imu.head_accel)
+    const grid=data.tof_m.flat()
+    const hit=grid.filter(x=>x>0)
+    $('range').textContent=hit.length?Math.round(Math.min(...hit)*100)+' cm':'No return'
+    cells.forEach((cell,i)=>{
+      const x=grid[i]
+      cell.style.background=x<0?'':('hsl('+(66+90*x)+' 75% '+Math.max(14,86-67*x)+'%)')
+      cell.title=x<0?'No return':Math.round(x*1000)+' mm'
+    })
+    if (!pending && !aiming && stamp===version) {
+      auto=data.autonomous
+      $('auto').setAttribute('aria-pressed',auto)
+      expression=data.command.expression
+      select('expressions',expression)
+      $('yaw').value=data.command.yaw
+      $('pitch').value=data.command.pitch
+      angles()
+    }
+  } catch(e) {
+    $('status').className='status'
+    $('status').textContent='MuJoCo · disconnected'
+  }
+  setTimeout(refresh,document.hidden?1000:(webView?68:10))
+}
+refresh()
+</script>
+</html>

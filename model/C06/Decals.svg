@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="115mm" height="43mm" viewBox="0 0 115 43">
+  <title>Groenie C06 / 1:1 • nose, eye, two temple graphics, ToF outline</title>
+  <g fill="#c7f719" fill-rule="evenodd">
+    <path transform="translate(18 18)" d="M-14.018 0a14.018 14.018 0 1 0 28.036 0a14.018 14.018 0 1 0 -28.036 0M-10.75 0a10.75 10.75 0 1 0 21.5 0a10.75 10.75 0 1 0 -21.5 0"/>
+    <path transform="translate(18 38)" d="M-3.8 -.45L-3.55 -1.15 -2.9 -1.45 2.9 -1.45 3.55 -1.15 3.8 -.45 3.45 .25 1.1 2.05 0 2.35 -1.1 2.05 -3.45 .25Z"/>
+    <g id="disc">
+      <path transform="translate(50 18)" d="M-14 0a14 14 0 1 0 28 0a14 14 0 1 0 -28 0M-12.9 0a12.9 12.9 0 1 0 25.8 0a12.9 12.9 0 1 0 -25.8 0"/>
+      <rect x="49.18" y="11" width="1.64" height="14"/>
+      <path fill="#bdc5c0" d="M43.08 15.5h1.64v5h-1.64Z M46.13 13h1.64v10h-1.64Z M52.23 13h1.64v10h-1.64Z M55.28 15.5h1.64v5h-1.64Z"/>
+    </g>
+    <use href="#disc" x="31"/>
+    <path fill="#5d676a" transform="translate(105 18) rotate(90)" d="M-6.2 -4.32H6.2a4.32 4.32 0 0 1 0 8.64H-6.2a4.32 4.32 0 0 1 0 -8.64M-6.2 -3.84H6.2a3.84 3.84 0 0 1 0 7.68H-6.2a3.84 3.84 0 0 1 0 -7.68"/>
+  </g>
+</svg>

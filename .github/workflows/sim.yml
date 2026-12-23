@@ -1,0 +1,116 @@
+name: Groenie CI
+run-name: "${{ github.event_name == 'pull_request' && github.event.pull_request.title || github.event.head_commit.message || 'Manual verification' }}"
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  MUJOCO_GL: egl
+  LIBGL_ALWAYS_SOFTWARE: "1"
+
+jobs:
+  simulation:
+    name: Controller and simulation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install headless graphics
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+      - name: Test C++ control, MuJoCo, vision and MCP
+        run: make test
+      - name: Verify the embedded build without the host adapter
+        run: |
+          cmake -S firmware -B build/core -DGROENIE_HOST=OFF
+          cmake --build build/core --parallel
+      - name: Record stance and servo response
+        run: |
+          make check demo motion
+          uv run --locked python -m tools.summarize >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep camera views, telemetry and traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: groenie-simulation
+          path: |
+            build/demo/
+            build/motion.csv
+          if-no-files-found: error
+          retention-days: 14
+
+  clearance:
+    name: CAD and jaw clearance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Check C09 against hardware envelopes and motion samples
+        run: |
+          make fit | tee "$RUNNER_TEMP/fit.log"
+          echo "## C09 mechanical fit" >> "$GITHUB_STEP_SUMMARY"
+          sed -n 's/^Clear /- Clear /p' "$RUNNER_TEMP/fit.log" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  site:
+    name: 3D preview and print kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Build the motion replay and check it in Chrome
+        run: make site-check
+      - name: Summarize the build
+        run: |
+          echo "## Web preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "Chrome verified rotation controls, shell removal, five viewport sizes, and the six-plate download." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: groenie-first-head
+          path: build/Groenie-C09-Head-NL.zip
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: build/pages
+
+  deploy:
+    name: Publish GitHub Pages
+    needs: [simulation, clearance, site]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

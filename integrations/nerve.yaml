@@ -1,0 +1,5 @@
+# Merge under mcp_servers in the local Nerve config on the simulation host.
+mcp_servers:
+  groenie:
+    type: http
+    url: http://127.0.0.1:8765/mcp

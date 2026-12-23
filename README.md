@@ -1,0 +1,76 @@
+# Groenie
+
+[![Groenie CI](https://github.com/m7kss1/groenie/actions/workflows/sim.yml/badge.svg?branch=main)](https://github.com/m7kss1/groenie/actions/workflows/sim.yml)
+[![Interactive model](https://img.shields.io/badge/GitHub_Pages-3D_model-faff69?labelColor=191919)](https://m7kss1.github.io/groenie/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-eee?labelColor=191919)](LICENSE)
+
+Groenie is a robot cat for [GroeneAI](https://github.com/groeneai), the coding agent for ClickHouse. A C++ controller drives a free-standing, 15-joint model in MuJoCo. The printable head has a camera eye, a depth sensor behind the patch and a servo-driven smile.
+
+[**Rotate the 3D model**](https://m7kss1.github.io/groenie/) · [**Download the head kit**](https://m7kss1.github.io/groenie/Groenie-C09-head.zip) · [**Read the assembly guide**](model/C09/Head-NL.pdf)
+
+[![Groenie C09 in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
+
+**Prototype status.** Groenie stands, shifts its weight, reacts to a push and finds the orange ball in simulation. The web preview replays recorded MuJoCo poses. The local studio runs physics. Walking is unimplemented and no training is required. The C09 prints are for mechanical fit checks. The structural frame, electronics mounts, wiring and power system still need physical testing.
+
+## Quick start
+
+On Ubuntu with [uv](https://docs.astral.sh/uv/) installed, run the following in a terminal.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git build-essential cmake libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglfw3
+git clone https://github.com/m7kss1/groenie.git
+cd groenie
+make sim
+```
+
+Open [localhost:8765](http://127.0.0.1:8765/). The first launch builds the C++17 library and installs the locked Python 3.12 environment. Set `PORT=8770` to change the port. On Linux the renderer uses EGL. Try `LIBGL_ALWAYS_SOFTWARE=1 make sim` on a machine without a GPU.
+
+- Drag to rotate, scroll to zoom, or select **Remove shell** to inspect the linkage.
+- Select **Nudge** and watch the two foot loads. Turn off **Idle motion** to isolate the response.
+- Open **Servos** to see estimated voltage, torque and both input and winding current.
+- Select **Find ball** to aim the camera at the orange calibration ball.
+
+![Local MuJoCo studio](docs/studio.png)
+
+### Tailscale
+
+`make sim TAILNET=1` also binds the control panel to this host’s Tailscale IPv4 address. The terminal prints the URL. Anyone with network access to this port can control the shared simulation. Restrict access with your tailnet policy. MCP stays on loopback.
+
+### Nerve and MCP
+
+Merge [integrations/nerve.yaml](integrations/nerve.yaml) into the local [Nerve configuration](https://github.com/ClickHouse/nerve/blob/main/docs/config.md#mcp-servers). An external-mode gateway manages its own tool catalog. The streamable HTTP endpoint is `http://127.0.0.1:8765/mcp`. Its tools share the studio's robot.
+
+| Tool | Result |
+| --- | --- |
+| `observe()` | Angles in radians, two IMUs, foot loads in newtons, depth in meters and simulated servo telemetry |
+| `see()` | A 640 × 360 image from the eye |
+| `pose(expression, yaw, pitch)` | An expression and bounded gaze in degrees. Positive yaw points to the robot’s left |
+| `find_ball()` | One camera-based correction toward the orange ball |
+| `reset()` | Restore the shared simulation to HOME |
+
+## Build and verify
+
+| Command | Output |
+| --- | --- |
+| `make test` | CTest, Ruff and pytest, including the browser API and MCP |
+| `make check` | Ten seconds of physics without rendering |
+| `make demo` / `make clip` | Camera images and telemetry in `build/demo` or a local MP4 |
+| `make viewer` | Native MuJoCo window. Keys 1–5 change expression and R resets |
+| `make motion` | Three ten-second traces in `build/motion.csv` |
+| `make fit` / `make mass` | Hardware clearance checks or link inertia estimates |
+| `make head` | Six 3MF plates, an English guide and vinyl template in `build/Groenie-C09-Head-NL.zip` |
+| `make firmware` | Static controller library and the simulator's shared library |
+| `make export` | Standalone positional preview in `build/groenie.mjb`. Select HOME. Use the studio for the XL330 model |
+| `make site` | Standalone Pages site under `build/pages` with recorded motion and the print kit |
+
+To preview the site, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory build/pages`. For `make site-check`, install Google Chrome, set `CHROME_PATH` or run `uv run --no-project --python 3.12 --with playwright==1.66.1 playwright install --only-shell chromium`. CI checks the model, five browser widths and downloadable files before deploying the main branch.
+
+## Source map
+
+- [C09 drawings and print order](model/C09/README.md) · [Blender](model/C09/GroenieC09.blend) · [STEP](model/C09/GroenieC09.step) · [BOM](model/C09/BOM.csv)
+- [Design measurements and limits](docs/design.md) · [XL330 drive equations and profiles](model/servos/README.md) · [C++ controller](firmware/README.md)
+- [Archived designs](model/README.md) · [Microduck](https://github.com/pollen-robotics/microduck) · [NVIDIA demonstration](https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck)
+- [Pages source](site/) · [Build script](tools/build_site.py) · [CI workflow](.github/workflows/sim.yml)
+
+Groenie is an independent project. The [ClickHouse campaign](https://clickhouse.com/campaigns/clickhouse-cloud) inspired the web design. Headings request the hosted Basier Square face. Bundled [Inter](site/inter-license.txt) is the text font and fallback. See [LICENSE](LICENSE) and [BAM attribution](model/servos/README.md#attribution).

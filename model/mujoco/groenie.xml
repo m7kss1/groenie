@@ -1,0 +1,164 @@
+<mujoco model="Groenie C09">
+  <!-- HOME frames in Blender axes, metres. Joint pivots and signs adapted from
+       Pollen Robotics microduck_rl (Apache-2.0), see docs/design.md.
+       Jaw travel in C09 is limited to 12 degrees. All inertias and drive constants are provisional. -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic"/>
+  <statistic center="0 0 .155" extent=".42"/>
+  <visual>
+    <global offwidth="1280" offheight="1280" azimuth="115" elevation="-10"/>
+    <quality shadowsize="2048" offsamples="4"/>
+    <rgba haze=".875 .903 .885 1" fog=".875 .903 .885 1"/>
+    <map znear=".003" zfar="12" shadowscale="1.5" fogstart="1.6" fogend="2.6"/>
+    <headlight ambient=".45 .45 .47" diffuse=".40 .40 .40" specular=".07 .07 .07"/>
+  </visual>
+  <default>
+    <joint type="hinge" armature=".00055" damping=".045" frictionloss=".003"/>
+    <position kp="14" kv=".19" forcerange="-.34 .34" inheritrange="1"/>
+    <geom friction=".9 .005 .0001" solref=".006 1" solimp=".95 .99 .001"/>
+    <!-- Environment bit 1, body bit 2, opposite-leg bits 4 and 8. -->
+    <default class="robot">
+      <geom type="box" group="3" contype="2" conaffinity="1" rgba=".2 .4 .31 1"/>
+      <default class="left">
+        <geom contype="4" conaffinity="9"/>
+      </default>
+      <default class="right">
+        <geom contype="8" conaffinity="5"/>
+      </default>
+    </default>
+    <site size=".002" group="4" rgba=".98 .56 .04 1"/>
+  </default>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1=".875 .903 .885" rgb2=".875 .903 .885" width="512" height="512"/>
+    <material name="ground" rgba=".68 .72 .69 1" specular=".05"/>
+    <material name="signal" rgba=".78 .97 .10 1" emission=".13" specular=".02"/>
+  </asset>
+  <worldbody>
+    <light pos="-.42 -.43 .7" dir=".45 .46 -.8" diffuse=".49 .47 .42" specular=".30 .30 .30" cutoff="42"/>
+    <light pos=".2 .4 .55" dir="-.25 -.65 -.72" diffuse=".48 .54 .56" specular=".24 .27 .27" castshadow="false"/>
+    <geom name="floor" type="plane" size="0 0 .05" material="ground"/>
+    <!-- A test card and ball for the optical sensors. -->
+    <geom group="1" name="panel" type="box" pos="0 -.65 .22" size=".4 .01 .22" rgba=".08 .18 .16 1"/>
+    <geom group="1" type="box" pos=".08 -.639 .24" size=".01 .002 .09" rgba=".81 .97 .12 1"/>
+    <geom group="1" type="box" pos=".04 -.639 .24" size=".01 .002 .09" rgba=".81 .97 .12 1"/>
+    <geom group="1" type="box" pos="0 -.639 .24" size=".01 .002 .09" rgba=".81 .97 .12 1"/>
+    <geom group="1" type="box" pos="-.04 -.639 .24" size=".01 .002 .09" rgba=".81 .97 .12 1"/>
+    <geom group="1" type="box" pos="-.08 -.639 .24" size=".01 .002 .02" rgba=".81 .97 .12 1"/>
+    <geom group="1" name="stand" type="cylinder" pos="-.165 -.48 .04" size=".064 .04" rgba=".3 .43 .42 1"/>
+    <geom group="1" name="ball" type="sphere" pos="-.165 -.48 .179" size=".099" rgba="1 .38 .16 1"/>
+    <camera name="portrait" pos=".265 -.5 .255" xyaxes=".883 .468 0 -.079 .149 .985" fovy="37"/>
+    <camera name="front" pos="0 -.55 .167" xyaxes="1 0 0 0 .015 1" fovy="38"/>
+    <camera name="side" pos=".55 0 .165" xyaxes="0 1 0 -.01 0 1" fovy="38"/>
+    <camera name="rear" pos="-.22 .51 .235" xyaxes="-.918 -.396 0 .053 -.123 .991" fovy="38"/>
+
+    <body name="trunk" pos="0 0 .11718" childclass="robot">
+      <freejoint name="base"/>
+      <inertial pos="-3.2130785e-06 0.018715775 0.007601865" mass="0.24182373" fullinertia="0.0001905059 0.00019234828 0.0002659678 2.5862733e-08 6.3849798e-09 2.0467147e-05"/>
+      <geom name="chest" pos="0 .003 .02082" size=".049 .05 .022" contype="16" conaffinity="33"/>
+      <site name="imu" pos=".017552 .029797 .031"/>
+      <body name="left_yaw" pos=".0175 -.00714386 -.005" childclass="left">
+        <joint name="left_hip_yaw" axis="0 0 -1" range="-.4363 .5236"/>
+        <geom pos="0 0 -.017" size=".012 .014 .014" mass=".028"/>
+        <body name="left_hip" pos="0 -.0166 -.0125">
+          <joint name="left_hip_roll" axis="0 -1 0" ref="-.0873" range="-.384 .384"/>
+          <geom pos=".011 .006 -.001" size=".012 .008 .009" mass=".008"/>
+          <body name="left_thigh" pos=".02092 .0185 -.001831">
+            <joint name="left_hip_pitch" axis=".996192 0 -.087189" ref="-.4579" range="-1.57 1.57"/>
+            <geom type="capsule" fromto=".016 0 -.002 .013 .022 -.037" size=".014" mass=".065"/>
+            <body name="left_shin" pos="-.0030995 .022366 -.0354141">
+              <joint name="left_knee" axis="-.996192 0 .087189" ref="-.0049" range="-1.57 1.57"/>
+              <geom type="capsule" fromto="0 0 0 .009 -.018 -.039" size=".011" mass=".026"/>
+              <body name="left_foot" pos=".0231065 -.0183819 -.0399305">
+                <joint name="left_ankle" axis=".996192 0 -.087189" ref=".453" range="-1.57 1.57"/>
+                <inertial pos="-0.015996995 -0.0063988513 -0.01449443" mass="0.052448308" fullinertia="2.5953229e-05 1.4018643e-05 3.7130459e-05 -9.3366808e-12 -1.1321175e-12 5.4310263e-07"/>
+                <geom name="left_sole" pos="-.015997 -.005 -.0192546" size=".0275 .037 .00325" rgba=".76 .93 .1 1"/>
+                <geom pos="-.015997 -.005 -.0090046" size=".026 .035 .007"/>
+                <site name="left_pad" type="box" pos="-.015997 -.005 -.0225046" size=".028 .038 .002"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <body name="right_yaw" pos="-.0175 -.00714386 -.005" childclass="right">
+        <joint name="right_hip_yaw" axis="0 0 -1" range="-.5236 .4363"/>
+        <geom pos="0 0 -.017" size=".012 .014 .014" mass=".028"/>
+        <body name="right_hip" pos="0 -.0166 -.0125">
+          <joint name="right_hip_roll" axis="0 -1 0" ref=".0873" range="-.384 .384"/>
+          <geom pos="-.011 .006 -.001" size=".012 .008 .009" mass=".008"/>
+          <body name="right_thigh" pos="-.02092 .0185 -.001831">
+            <joint name="right_hip_pitch" axis="-.996192 0 -.087189" ref=".4579" range="-1.57 1.57"/>
+            <geom type="capsule" fromto="-.016 0 -.002 -.013 .022 -.037" size=".014" mass=".065"/>
+            <body name="right_shin" pos=".0030995 .022366 -.0354141">
+              <joint name="right_knee" axis=".996192 0 .087189" ref=".0049" range="-1.57 1.57"/>
+              <geom type="capsule" fromto="0 0 0 -.009 -.018 -.039" size=".011" mass=".026"/>
+              <body name="right_foot" pos="-.0231065 -.0183819 -.0399305">
+                <joint name="right_ankle" axis="-.996192 0 -.087189" ref="-.453" range="-1.57 1.57"/>
+                <inertial pos="0.015997002 -0.0063988513 -0.01449443" mass="0.052448308" fullinertia="2.5953229e-05 1.4018643e-05 3.7130459e-05 -9.7502197e-12 -1.3795531e-12 5.4310263e-07"/>
+                <geom name="right_sole" pos=".015997 -.005 -.0192546" size=".0275 .037 .00325" rgba=".76 .93 .1 1"/>
+                <geom pos=".015997 -.005 -.0090046" size=".026 .035 .007"/>
+                <site name="right_pad" type="box" pos=".015997 -.005 -.0225046" size=".028 .038 .002"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <body name="neck" pos=".0145 -.0271439 .0325">
+        <joint name="neck_pitch" axis="-1 0 0" ref=".3491" range="-.45 .92"/>
+        <geom type="capsule" fromto="-.0145 0 0 -.0145 .0171 .047" size=".014" mass=".055"/>
+        <body name="tilt" pos="0 .0171034 .0470081">
+          <joint name="head_pitch" axis="1 0 0" ref=".3491" range="-.15 .85"/>
+          <geom pos="-.0145 0 .007" size=".014 .008 .008" mass=".009"/>
+          <body name="pan" pos="-.0146 0 .0167931">
+            <joint name="head_yaw" axis="0 0 1" range="-1.2 1.2"/>
+            <geom pos="-.006 0 .016" size=".014 .011 .014" mass=".032"/>
+            <body name="head" pos="0 .016 .0165">
+              <joint name="head_roll" axis="0 1 0" range="-.36 .36"/>
+              <inertial pos="0.001477315 -0.025022715 0.018230514" mass="0.32248192" fullinertia="0.00070046044 0.00084562277 0.00093898657 -5.8688867e-06 6.8740497e-06 4.2878734e-05"/>
+              <geom name="hood" pos=".0001 -.0154595 .0105188" size=".075 .0545 .0535" contype="32" conaffinity="17"/>
+              <geom name="sprout" pos=".0001 -.02996 .080" size=".020 .00375 .016"/>
+              <geom name="ear_l" pos=".046 -.05296 .064" size=".015 .009 .017"/>
+              <geom name="ear_r" pos="-.046 -.05296 .064" size=".015 .009 .017"/>
+              <site name="imu_head" pos=".004 -.043 .002"/>
+              <site name="tof" pos=".0231 -.0628095 .0240188"/>
+              <camera name="head_camera" pos="-.0229 -.0635095 .0160188" xyaxes="-1 0 0 0 0 1" fovy="54.53644"/>
+              <body name="jaw" pos=".0401 -.016 .0032">
+                <joint name="mouth" axis="1 0 0" range="0 .20943951" armature=".0001" damping=".007"/>
+                <inertial pos="-0.0088424318 -0.02675434 -0.011757088" mass="0.0066375318" fullinertia="2.0782456e-06 2.13371e-06 3.3449078e-06 -9.2874638e-07 -3.5400358e-07 -6.0593852e-07"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="left_hip_yaw" joint="left_hip_yaw"/>
+    <position name="left_hip_roll" joint="left_hip_roll"/>
+    <position name="left_hip_pitch" joint="left_hip_pitch"/>
+    <position name="left_knee" joint="left_knee"/>
+    <position name="left_ankle" joint="left_ankle"/>
+    <position name="right_hip_yaw" joint="right_hip_yaw"/>
+    <position name="right_hip_roll" joint="right_hip_roll"/>
+    <position name="right_hip_pitch" joint="right_hip_pitch"/>
+    <position name="right_knee" joint="right_knee"/>
+    <position name="right_ankle" joint="right_ankle"/>
+    <position name="neck_pitch" joint="neck_pitch"/>
+    <position name="head_pitch" joint="head_pitch"/>
+    <position name="head_yaw" joint="head_yaw"/>
+    <position name="head_roll" joint="head_roll"/>
+    <position name="mouth" joint="mouth" kp="1.25" kv=".020" forcerange="-.045 .045"/>
+  </actuator>
+  <sensor>
+    <accelerometer name="accel" site="imu"/>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="head_accel" site="imu_head"/>
+    <gyro name="head_gyro" site="imu_head"/>
+    <touch name="left_load" site="left_pad"/>
+    <touch name="right_load" site="right_pad"/>
+  </sensor>
+  <keyframe>
+    <key name="HOME" ctrl="0 -.0873 -.4579 -.0049 .453 0 .0873 .4579 .0049 -.453 .3491 .3491 0 0 0"/>
+  </keyframe>
+</mujoco>

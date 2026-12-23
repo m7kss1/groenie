@@ -8,11 +8,12 @@ import mujoco as mj
 
 from ..navigation import choose_turn
 from .advisor import Advisor
+from .discovery import Discovery
 from .patrol import office_gait
 from .stride import Stride, bound, weights
 from .vision import Tracker
 
-MOBILE = ("v02", "v03", "explore", "follow")
+MOBILE = ("v02", "v03", "explore", "follow", "discover")
 
 
 class Visits:
@@ -71,9 +72,14 @@ class Explorer:
     def __init__(self, mode, home, gait, fovy):
         self.mode = mode
         self.motor = Stride(home, office_gait(gait), None if mode == "v02" else weights())
-        self.adaptive = mode in ("explore", "follow")
+        self.adaptive = mode in ("explore", "follow", "discover")
         self.tracker = Tracker(home, False, fovy) if mode == "follow" else None
-        self.advisor = Advisor() if self.adaptive and os.getenv("GROENIE_NVIDIA") == "1" else None
+        self.discovery = Discovery(fovy, home[11]) if mode == "discover" else None
+        self.advisor = (
+            Advisor()
+            if self.adaptive and not self.discovery and os.getenv("GROENIE_NVIDIA") == "1"
+            else None
+        )
         self.visits = Visits()
         self.tick = self.turns = self.walk_ticks = self.watch_ticks = 0
         self.phase = "Ready"
@@ -91,6 +97,8 @@ class Explorer:
         self.applied = 0
 
     def close(self):
+        if self.discovery:
+            self.discovery.close()
         if self.advisor:
             self.advisor.close()
 
@@ -99,6 +107,14 @@ class Explorer:
         ranges = self.scan[self.scan > 0]
         self.clearance = float(ranges.min()) if ranges.size else 0.0
         self.near = self.clearance < (0.385 if self.near else 0.325)
+        if self.discovery:
+            self.discovery.observe(
+                self.tick,
+                eye.pixels("head_camera"),
+                self.motor.heading,
+                sim.data.qpos[sim.qaddr],
+                self.clearance,
+            )
         if self.tracker:
             self.tracker.observe(
                 eye.pixels("head_camera"), sim.data.qpos[sim.qaddr], self.tick / 100
@@ -173,6 +189,14 @@ class Explorer:
             self.direction = self.choose()
             self.turn_goal = c.heading + self.direction * 1.46
             return "Check", 0.0, 0.0, 0.0, 0.16
+        if self.discovery:
+            request = self.discovery.command(self.tick, c.heading, self.clearance)
+            if request:
+                phase = request[0]
+                self.applied += int(phase != "Observe")
+                self.watch_ticks += int(phase == "Watch")
+                self.walk_ticks += int(phase == "Approach")
+                return request
         if self.adaptive and self.tick >= self.next_look:
             if self.tick - self.next_look < 145:
                 return "Look", 0.0, 0.0, 0.36 * sin((self.tick - self.next_look) * pi / 72), 0.08
@@ -202,6 +226,11 @@ class Explorer:
         else:
             request = self.command()
         self.phase, self.speed, self.rate, yaw, pitch = request
+        if self.discovery:
+            # Head inertia matters when a new goal arrives halfway through a stride.
+            self.yaw += bound(yaw - self.yaw, 0.005)
+            self.pitch += bound(pitch - self.pitch, 0.003)
+            yaw, pitch = self.yaw, self.pitch
         q = c.targets(self.speed, self.rate, yaw, pitch)
         if c.recovering:
             self.phase = "Balance"
@@ -228,4 +257,5 @@ class Explorer:
             "scene": advisor.scene if advisor else "",
             "intent": advisor.action if advisor else "",
             "assisted_ticks": self.applied,
+            **({"controller": "v05", **self.discovery.state()} if self.discovery else {}),
         }

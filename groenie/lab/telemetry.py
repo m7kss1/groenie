@@ -97,6 +97,7 @@ class Stream:
         self.jpeg = b""
         self.ranges = []
         self.points = []
+        self.sample_color = None
 
     def clock(self, trial):
         self.last = self.epoch + trial.tick * 10_000_000
@@ -169,8 +170,9 @@ class Stream:
             if self.scene is None:
                 self.scene = SceneUpdateChannel("/groenie/scene", context=self.context)
                 self.path = SceneUpdateChannel("/groenie/path", context=self.context)
-            if tick == 0:
-                self.message("scene", scene(stamp, trial.mode), t)
+            if tick == 0 or self.sample_color != trial.sample_color:
+                self.sample_color = trial.sample_color
+                self.message("scene", scene(stamp, trial.mode, self.sample_color), t)
             self.send("focus", trial.focus(), t)
             self.points.append(d.qpos[:2].copy())
             self.message("path", trail(self.points, stamp), t)

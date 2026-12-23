@@ -8,7 +8,7 @@ WORKERS ?= 4
 help:
 	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
 	@echo "make explore — Explore autonomously with v04, or use SCENARIO=follow"
-	@echo "make nvidia-setup nvidia — Install and run Cosmos and Nemotron locally"
+	@echo "make nvidia-setup nvidia — Run v05 Discover with Cosmos and Nemotron"
 	@echo "make balance-train — Train a candidate residual policy in simulation"
 	@echo "make balance-test — Compare v01 through v03 under disturbances"
 	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all scenarios"
@@ -195,7 +195,7 @@ explore: office
 nvidia-setup:
 	WORKERS=$(WORKERS) bash tools/nvidia_local.sh setup
 
-nvidia: SCENARIO = follow
+nvidia: SCENARIO = discover
 nvidia: office-web hardware-model
 	@test -f build/office/benchmark.json || $(LAB).benchmark
 	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)

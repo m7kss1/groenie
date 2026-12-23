@@ -1,6 +1,6 @@
-# Groenie v04
+# Groenie v05
 
-Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it explores an office, approaches a moving ball and looks for it when it disappears.
+Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it explores an office, chooses objects to inspect and remembers what it has seen.
 
 [![Groenie in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
@@ -24,6 +24,7 @@ Switch scenarios in the top bar or start one directly.
 
 | Scenario | What Groenie does | Command |
 | --- | --- | --- |
+| Discover | Uses Cosmos and Nemotron to pick what to inspect. Try **Show object** | [Setup](docs/autonomy.md#nvidia-inference) then `make nvidia` |
 | Explore | Walks around furniture and remembers visited areas | `make explore` |
 | Approach | Walks toward the ball, watches it and resumes exploring | `make explore SCENARIO=follow` |
 | Balance | Tests the learned v03 balance policy | `make office SCENARIO=v03` |

@@ -14,7 +14,7 @@ Follow the [Ubuntu setup](../README.md#quick-start). Open [Studio](http://127.0.
 | `make office SCENARIO=v02` | v02 uses feedback control alone. |
 | `make office` | v01 runs the original patrol for comparison. |
 
-The default local path needs no model servers. Add `TAILNET=1` to share a simulation on a trusted Tailscale network. Anyone who can reach the port can control it.
+The commands above need no model servers. Add `TAILNET=1` to share a simulation on a trusted Tailscale network. Anyone who can reach the port can control it.
 
 ## NVIDIA inference
 
@@ -27,10 +27,10 @@ make nvidia
 make nvidia-test
 ```
 
-Setup downloads about 12 GB of model weights plus dependencies and builds llama.cpp. Allow 20 GB of storage and 24 GB of available RAM. Set `GROENIE_MODELS` to the same directory for setup and launch to override `build/nvidia`. The two servers bind to loopback. `make nvidia` starts Approach. Use `make nvidia SCENARIO=explore` for exploration. Stop the previous office server first or select a different `OFFICE_PORT`.
+Setup downloads about 12 GB of model weights plus dependencies and builds llama.cpp. Allow 20 GB of storage and 24 GB of available RAM. Set `GROENIE_MODELS` to the same directory for setup and launch to override `build/nvidia`. The two servers bind to loopback. `make nvidia` starts Discover. Use `make nvidia SCENARIO=follow` for the moving ball or `make nvidia SCENARIO=explore` for the v04 explorer. Stop the previous office server first or select a different `OFFICE_PORT`.
 
-* [Cosmos3-Edge](https://huggingface.co/nvidia/Cosmos3-Edge/tree/09e9b1216e26fbd0e7e3e8472b0b5e5953335c81) uses the Transformers reasoning tower in FP32 on CPU. It classifies a head-camera JPEG as ball, furniture or clear. The image generation components are unused.
-* [Nemotron 3.5 Bolt E2B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB/tree/2d9e14bfc11f514814d65fd3c1f7126ded6cc524) uses the same Q4_K_M weights as the Jetson example. It selects a skill from a short list using the scene, current tracking status, proximity and visit counts. The navigation controller can slow down, stop or veto an approach.
+* [Cosmos3-Edge](https://huggingface.co/nvidia/Cosmos3-Edge/tree/09e9b1216e26fbd0e7e3e8472b0b5e5953335c81) uses the Transformers reasoning tower in FP32 on CPU. In Discover it names crops from the head camera. The two v04 experiments still use three scene labels. The image generation components are unused.
+* [Nemotron 3.5 Bolt E2B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB/tree/2d9e14bfc11f514814d65fd3c1f7126ded6cc524) uses the same Q4_K_M weights as the Jetson example. In Discover it selects an action and a specific visual track from current observations and short-term memory. The navigation controller can slow down, stop or veto an approach.
 * [Download script](../tools/nvidia_models.sh) pins revisions and verifies weight hashes. The weights remain subject to the model cards' respective terms. No weights are redistributed here.
 
 For existing servers, use [NVIDIA's compatible image-chat API](https://github.com/NVIDIA-AI-IOT/Microduck-with-Jetson/blob/38ff56860f17774df2b0a96eb1a92da6d57a4b5c/docs/vlm-setup.md). Set the URLs to trusted endpoints because the vision service receives simulated camera frames. For the Jetson profile use
@@ -40,10 +40,21 @@ export GROENIE_VLM_URL=http://127.0.0.1:18200/v1
 export GROENIE_VLM_MODEL=cosmos3-edge-int4
 export GROENIE_PLANNER_URL=http://127.0.0.1:18080/v1
 export GROENIE_PLANNER_MODEL=nemotron-e2b
-GROENIE_NVIDIA=1 make explore SCENARIO=follow
+GROENIE_NVIDIA=1 make explore SCENARIO=discover
 ```
 
-The [advisor](../groenie/lab/advisor.py) samples at most once per three simulated seconds. Server latency can change the trajectory. The 100 Hz controller never waits for a response. It rejects unknown actions and discards results five simulated seconds after the source frame. Studio shows the latest model suggestion alongside the active behaviour. With inference disabled, unavailable or stale, local depth and tracking rules keep running. Record a session to replay its actual decisions.
+## Discover · v05
+
+Open **Discover** and let Groenie look around. The camera faces two objects on the floor. Pick a colour and press **Show object** to hold up a cylinder where the camera points. **Hide object** removes it. Try a second colour or show the first one again. No message about this event, its position, shape or colour reaches the controller. **Record** starts a fresh 60 s trial and keeps the controls available. The MCAP includes the model suggestions, the executed motion and the camera.
+
+1. At 10 Hz the [tracker](../groenie/lab/discovery.py) extracts compact surfaces separated by colour edges. It associates regions across frames by appearance and bearing. The robot can pause for a new feature near the centre of its view.
+2. Cosmos describes up to two unlabelled crops per request batch without a vocabulary of object names. Memory holds up to 16 tracks, including their last bearing and time spent looking at them. It resets with each trial.
+3. The [planner](../groenie/lab/advisor.py) receives up to six recently seen items, familiarity, visibility, previous action and clearance. It can watch a visible object, approach one with room ahead, turn to search at a remembered bearing, or continue exploring. A brief explanation in Studio comes from Nemotron. The phase shows what the robot actually does.
+4. The v03 balance controller and v04 navigation keep running at 100 Hz. Depth checks and ongoing obstacle turns take priority. Approaches need a current visual match. Labels and goals older than five simulated seconds are discarded. With the models disabled, the robot explores locally without naming or selecting objects.
+
+Run `make nvidia-test` against both local servers. It checks the v04 distance response, then keeps the v05 image and distance fixed while swapping which item has already been studied. The test expects the preferred target to switch. Offline CI checks tracking, lost targets, invalid actions, timeouts and the presentation controls. It does not download the models.
+
+This is short-term visual memory. Similar colours can be confused, and furniture details can produce spurious descriptions or duplicate tracks. Seeking turns toward a remembered direction. It does not plan a route back to a known world position. Inference time affects the live trajectory, so use a recorded trial for an exact replay.
 
 ## What the robot measures
 

@@ -12,7 +12,7 @@ from .explore import MOBILE, Explorer
 from .office import office_sim
 from .patrol import Patrol
 from .policy import WEIGHTS, Walker
-from .vision import VISION, Tracker, move_props
+from .vision import SAMPLE_COLOR, VISION, Tracker, move_props
 
 WALK = 20 * PERIOD
 END = SETTLE + WALK + 150
@@ -31,6 +31,8 @@ class Trial:
         if live and mode not in ("observe", *SCENARIOS):
             raise ValueError("Use a standing desk or an office episode for live mode")
         self.mode = mode
+        self.presented = False
+        self.sample_color = SAMPLE_COLOR
         self.live = live
         self.duration = {"office": 6000, "observe": 0 if live else 1200}.get(mode, END)
         if mode in MOBILE:
@@ -150,6 +152,8 @@ class Trial:
                 self.result = "Settled" if self.quiet >= 15 else "Still moving"
 
     def focus(self):
+        if self.explorer and self.explorer.discovery:
+            return self.explorer.discovery.focus(self.explorer.tick)
         if self.explorer and self.explorer.tracker:
             return self.explorer.tracker.metrics()
         return (
@@ -171,7 +175,9 @@ class Trial:
         x, y = d.qpos[:2] - self.start
         rot = d.body("trunk").xmat
         if self.explorer:
-            details = {**self.explorer.state(), **self.focus()}
+            details = {**self.focus(), **self.explorer.state()}
+            if self.explorer.discovery:
+                details.update(presented=self.presented, sample_color=self.sample_color)
         elif self.patrol or self.tracker:
             details = {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
         else:

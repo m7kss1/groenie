@@ -27,6 +27,7 @@ from .protocol import Hub
 from .scene import room_glb
 from .server import HERE, interfaces
 from .trial import SCENARIOS
+from .vision import present
 
 OUTPUT = ROOT / "build/office"
 WEB = OUTPUT / "studio"
@@ -84,7 +85,15 @@ def application(lab, hub, hosts, web=WEB):
             mode, action, delay = body.get("mode"), body.get("action"), body.get("delay")
             if mode not in SCENARIOS or type(delay) is not int or delay not in (16, 20, 24):
                 raise ValueError("Invalid scenario or delay")
-            if action == "stop" and lab.writer:
+            if action in ("show", "hide") and mode == lab.trial.mode == "discover":
+                color = body.get("color", lab.trial.sample_color)
+                if not isinstance(color, str) or not re.fullmatch(r"[a-fA-F0-9]{6}", color):
+                    raise ValueError("Expected an RGB colour")
+                present(lab.trial.sim, action == "show", color)
+                lab.trial.presented = action == "show"
+                if lab.trial.presented:
+                    lab.trial.sample_color = color
+            elif action == "stop" and lab.writer:
                 lab.finish("Stopped")
             elif action in ("live", "record"):
                 lab.begin(mode, delay=delay, live=action == "live")

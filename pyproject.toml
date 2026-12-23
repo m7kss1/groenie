@@ -21,6 +21,7 @@ lab = [
     "mcap==1.7.0",
     "mcap-protobuf-support>=0.5.4,<1",
     "onnxruntime==1.32.0",
+    "opencv-python-headless>=4.10,<5",
     "websockets>=14,<18",
 ]
 

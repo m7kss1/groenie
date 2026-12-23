@@ -40,6 +40,7 @@ def check(url):
         for mode, title, phase in [
             ("v02", "Stride", "Walk"),
             ("v03", "Balance", "Walk"),
+            ("discover", "Discover", "Explore"),
             ("explore", "Explore", "Explore"),
             ("follow", "Approach", "Approach"),
         ]:
@@ -48,6 +49,14 @@ def check(url):
             expect(button).to_have_attribute("aria-pressed", "true")
             expect(page.locator("#phase")).to_contain_text(phase, timeout=12000)
             assert page.request.get(url + "state").json()["mode"] == mode
+            if mode == "discover":
+                page.locator("#swatch").fill("#e62481")
+                page.get_by_role("button", name="Show object").click()
+                expect(page.locator("#sample")).to_have_text("Hide object")
+                state = page.request.get(url + "state").json()
+                assert state["presented"] and state["sample_color"] == "e62481"
+                page.locator("#sample").click()
+                expect(page.locator("#sample")).to_have_text("Show object")
         for mode, title in [
             ("track", "Follow ball"),
             ("recover", "Occlusion"),

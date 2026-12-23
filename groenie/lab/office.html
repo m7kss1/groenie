@@ -106,6 +106,42 @@
         color: #c9cfc5;
         font-size: 13px;
       }
+      #info .actions {
+        margin-left: 0;
+      }
+      @media (min-width: 1000px) {
+        #info {
+          flex-wrap: nowrap;
+        }
+        #memory {
+          flex: 1;
+          min-width: 0;
+        }
+        #phase {
+          white-space: nowrap;
+          margin-left: auto;
+        }
+      }
+      #swatch {
+        width: 30px;
+        height: 25px;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+      #sample {
+        color: #d1f657;
+        padding: 3px 9px;
+        font-size: 13px;
+      }
+      #memory {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: #abaea7;
+        max-width: 38vw;
+      }
       #phase {
         color: #d1f657;
       }
@@ -236,7 +272,7 @@
         ><b>Groenie</b><span>/ Office</span>
       </div>
       <nav aria-label="Start a shared scenario">
-        <button data-mode="explore">Explore</button><button data-mode="follow">Approach</button>
+        <button data-mode="discover">Discover</button><button data-mode="explore">Explore</button><button data-mode="follow">Approach</button>
         <button data-mode="v03">Balance</button><button data-mode="v02">Stride</button>
         <button data-mode="office">Patrol</button><button data-mode="track">Follow ball</button
         ><button data-mode="recover">Occlusion</button><button data-mode="select">Pick blue</button>
@@ -252,7 +288,13 @@
       </div>
     </header>
     <div id="info" class="row">
-      <span id="hint">Connecting to the shared simulation…</span><span id="phase" aria-live="off"></span>
+      <div class="actions">
+        <input id="swatch" aria-label="Object colour" type="color" value="#19c680" hidden />
+        <button id="sample" hidden>Show object</button>
+      </div>
+      <span id="hint">Connecting to the shared simulation…</span>
+      <span id="memory" hidden></span>
+      <span id="phase" aria-live="off"></span>
     </div>
     <div id="meter"><div id="bar"></div></div>
     <div id="notice" role="alert"></div>
@@ -276,6 +318,7 @@
       const $ = (s) => document.querySelector(s),
         buttons = [...document.querySelectorAll("nav button")]
       const hints = {
+        discover: "v05 · Looking for something new.",
         explore: "v04 · Explore the office and prefer less visited areas.",
         follow: "v04 · Walk toward the ball, watch it and search if it disappears.",
         v03: "v03 · Test learned balance corrections in the office.",
@@ -305,9 +348,23 @@
         $("#delay").disabled = recording
         $("#delay").value = s.delay_ms + " ms"
         $("#record").textContent = recording ? "■ Stop" : "● Record"
-        $("#hint").textContent = hints[mode]
+        const discovery = mode === "discover"
+        $("#swatch").parentElement.style.display = discovery ? "flex" : "none"
+        $("#swatch").hidden = $("#sample").hidden = !discovery
+        $("#swatch").disabled = !!s.presented
+        if (s.presented) $("#swatch").value = "#" + s.sample_color
+        $("#sample").disabled = busy || !!s.result
+        $("#sample").textContent = s.presented ? "Hide object" : "Show object"
+        $("#sample").dataset.action = s.presented ? "hide" : "show"
+        $("#memory").hidden = !discovery || !s.scene
+        $("#memory").textContent = $("#memory").title = discovery ? "Memory · " + s.scene : ""
+        $("#hint").textContent = !discovery ? hints[mode] :
+          s.reason ? "Nemotron · " + s.reason :
+          s.planner === "Local exploration" ? "Start with make nvidia for visual discovery." :
+          hints[mode]
         const mobile = s.controller === "v04"
         const metric =
+          discovery ? (s.intent ? [s.intent, s.object].filter(Boolean).join(" ") : s.planner) :
           mobile
             ? [s.visited + (s.visited === 1 ? " cell" : " cells"), s.planner,
                 s.intent ? "suggests " + s.intent : ""].filter(Boolean).join(" · ")
@@ -349,7 +406,10 @@
           await query("/run", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ mode: next, delay: parseInt($("#delay").value), action }),
+            body: JSON.stringify({
+              mode: next, delay: parseInt($("#delay").value), action,
+              color: action === "show" ? $("#swatch").value.slice(1) : undefined,
+            }),
           })
         } catch (e) {
           $("#notice").textContent = e.message
@@ -359,6 +419,7 @@
         }
       }
       for (const b of buttons) b.onclick = () => start(b.dataset.mode)
+      $("#sample").onclick = () => start(mode, $("#sample").dataset.action)
       $("#record").onclick = () => start(mode, recording ? "stop" : "record")
       $("#delay").onchange = () => start(mode)
       $("#close").onclick = () => $("#results").close()

@@ -1,6 +1,6 @@
 # Groenie office simulator
 
-Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v04, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
+Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v05, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
 
 ![The robot centring the blue cube while an orange ball crosses its field of view](office.png)
 
@@ -18,7 +18,7 @@ Open [the lab](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch bui
 | --- | --- |
 | Share one simulation over Tailscale | `make office TAILNET=1` |
 | Start with a moving ball | `make office SCENARIO=track` |
-| Record all eight experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
+| Record all nine experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
 | Film a run with a separate MuJoCo camera | `make office-clip SCENARIO=recover` |
 | Build only the web client | `make office-web` |
 
@@ -28,6 +28,7 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 
 | Button | CLI value | Duration | What to watch |
 | --- | --- | ---: | --- |
+| Discover | `discover` | 60 s | Start with `make nvidia`. Show an object of your chosen colour and watch the robot select targets from visual memory. |
 | Explore | `explore` | 60 s | v04 estimates visited cells, surveys the room and chooses turns. |
 | Approach | `follow` | 60 s | v04 approaches a moving ball, stops, searches and resumes exploration. |
 | Balance | `v03` | 60 s | Test the trained feedback policy and ankle reflex. |

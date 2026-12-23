@@ -26,6 +26,7 @@ def main():
     name = {
         "v02": "STRIDE",
         "v03": "BALANCE",
+        "discover": "DISCOVER",
         "explore": "EXPLORE",
         "follow": "APPROACH",
         "office": "PATROL",
@@ -73,7 +74,7 @@ def main():
                     cam.elevation = -43 if wide else -17
                     cam.distance = 11 if wide else 0.76
                     cam.lookat[:] = [0, 0, 0.7] if wide else [*visual.data.qpos[:2], 0.171]
-                    if trial.mode == "follow":
+                    if trial.mode in ("discover", "follow"):
                         m.vis.map.znear = 0.03 / m.stat.extent
                         cam.azimuth = 19
                         cam.elevation = -12
@@ -96,7 +97,7 @@ def main():
                     draw.rounded_rectangle((861, 574, 1128, 625), 9, fill="#183530")
                     draw.text((879, 591), f"{t:05.2f} s    1x", font=small, fill="white")
                     draw.text((1107, 600), trial.phase, font=font, fill="#d2ff3f", anchor="rm")
-                    if trial.mode == "follow":
+                    if trial.mode in ("discover", "follow"):
                         if trial.tick % 20 == 0:
                             inset = Image.fromarray(trial.eye.pixels("head_camera")).resize(
                                 (256, 144)
@@ -108,6 +109,11 @@ def main():
                         draw.text(
                             (1114, 184), state["intent"], anchor="rm", font=small, fill="#d2ff3f"
                         )
+                        if trial.mode == "discover" and state["reason"]:
+                            line = f"{state['object'] or 'Explore'}  /  {state['reason']}"
+                            width = draw.textlength(line, font=small)
+                            draw.rounded_rectangle((24, 574, 58 + width, 625), 9, fill="#183530")
+                            draw.text((40, 589), line, font=small, fill="white")
                     writer.send(np.asarray(frame).tobytes())
                 trial.step(None)
         print(trial.state())

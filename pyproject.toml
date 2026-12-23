@@ -15,6 +15,15 @@ dependencies = [
   "meshoptimizer==0.2.30a0",
 ]
 
+[project.optional-dependencies]
+lab = [
+    "foxglove-sdk==0.34.0",
+    "mcap==1.7.0",
+    "mcap-protobuf-support>=0.5.4,<1",
+    "onnxruntime==1.32.0",
+    "websockets>=14,<18",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8",

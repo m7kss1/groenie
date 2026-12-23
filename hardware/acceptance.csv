@@ -1,0 +1,18 @@
+Stage,Test,Record,State
+01,90 insert gauge,Chosen bore and cooled pull or twist result,UNTESTED
+02,91 horn gauge,Pitch and screw projection in mm,UNTESTED
+03,20 21 23 24 brackets,Hole spacing and head clearance in mm,UNTESTED
+04,09 to 11 shutter,Unpowered minimum gap and travel degrees,UNTESTED
+05,20 to 29 frame,Fastener access and leg/neck travel with slack,UNTESTED
+06,30 to 34 face,USB plug clearance and lens center x z,UNTESTED
+07,Supply disconnected from load,Polarity voltage current limit and cutoff test,UNTESTED
+08,Face electronics,3V3 droop and LED current and thermal rise,UNTESTED
+09,Depth and camera,Aperture occlusion and left/right mapping,UNTESTED
+10,Single unloaded actuator,ID voltage position error temperature current,UNTESTED
+11,Supported fixture,D2 release USB loss watchdog and physical cutoff,UNTESTED
+12,Each axis,Zero sign endpoints and connector clearance in axes.csv,UNTESTED
+13,Jaw after loose-axis test,Minimum running gap and stall-free smile,UNTESTED
+14,Updated inertia,Actual print and wiring mass and center by link,UNTESTED
+15,Whole-body power,Distribution protection drop thermal test and fault shutdown,DESIGN REQUIRED
+16,Supported stance,IMU and foot contacts control rate and recovery,DESIGN REQUIRED
+17,Free walking,Only after an independent supported commissioning review,BLOCKED

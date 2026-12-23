@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="814" viewBox="0 0 1180 814" role="img" aria-labelledby="title desc">
+<title id="title">Groenie v01 bench wiring</title>
+<desc id="desc">An isolated single XL330 fixture and a USB face tester. Only the grounds of the face peripherals are common. No battery is installed.</desc>
+<style>
+text{font-family:DejaVu Sans,sans-serif;font-size:16px;fill:#173b2e}
+.title{font-size:30px;font-weight:bold}.b{font-size:19px;font-weight:bold}
+.s{font-size:14px}.k{font-size:13px;font-weight:bold;letter-spacing:1.6px}
+.box{stroke:#93ad9f;stroke-width:1.5;fill:white;rx:12}
+path{fill:none;stroke-width:3}.v{stroke:#bb5027}.g{stroke:#28352e}
+.d{stroke:#217e65}.i{stroke:#405fa3}.usb{stroke:#8262a0;stroke-width:5}
+</style>
+<rect width="1180" height="814" fill="#f3f6ef"/>
+<text x="38" y="52" class="title">Groenie   /   v01</text>
+<text x="1135" y="49" text-anchor="end" class="k">BENCH FIXTURE   ·   ONE UNLOADED AXIS</text>
+<text x="40" y="100" class="k">01     SERVO   /   PROTOCOL 2.0</text>
+<rect class="box" x="40" y="124" width="267" height="154"/>
+<text x="58" y="154" class="b">Regulated 5.0 V DC</text>
+<text x="58" y="184">Current-limited supply</text>
+<text x="58" y="216">F1 + cutoff on positive</text>
+<text x="58" y="252">Return</text>
+<path d="M307 211 H459" class="v"/><path d="M307 247 H459" class="g"/>
+<text x="382" y="201" class="s" text-anchor="middle">+5 V</text>
+<text x="382" y="237" class="s" text-anchor="middle">0 V</text>
+<rect class="box" x="459" y="124" width="314" height="202"/>
+<text x="478" y="154" class="b">OpenRB-150</text>
+<text x="478" y="181" class="s">Jumper VIN (DXL)</text>
+<text x="478" y="216">VIN +</text><text x="478" y="252">VIN −</text>
+<text x="750" y="181" text-anchor="end">1   GND</text>
+<text x="750" y="216" text-anchor="end">2   VDD</text>
+<text x="750" y="252" text-anchor="end">3   DATA</text>
+<path d="M773 176 H927" class="g"/><path d="M773 211 H927" class="v"/><path d="M773 247 H927" class="d"/>
+<text x="850" y="162" text-anchor="middle" class="s">ROBOTIS TTL</text>
+<rect class="box" x="927" y="124" width="215" height="154"/>
+<text x="944" y="153" class="b">XL330-M288-T</text>
+<text x="944" y="181">1   GND</text><text x="944" y="216">2   VDD</text><text x="944" y="252">3   DATA</text>
+<text x="478" y="306">USB-C</text><path d="M459 300H310" class="usb"/><text x="101" y="306">Host USB data cable</text>
+<text x="750" y="306" text-anchor="end">D2</text><path d="M773 300H836L885 283 M889 300H921" class="d"/>
+<text x="930" y="306">GND    /    hold to enable</text>
+<path d="M40 362 H1142" style="stroke:#c8d3c7;stroke-width:1"/>
+<text x="40" y="402" class="k">02     FACE   /   USB CAMERA + I²C DEPTH + 12 PIXELS</text>
+<rect class="box" x="40" y="431" width="268" height="195"/>
+<text x="56" y="461" class="b">XIAO ESP32S3 Sense</text>
+<text x="56" y="500">3V3</text><text x="56" y="530">GND</text>
+<text x="56" y="560">D4   /   GPIO5</text><text x="56" y="590">D5   /   GPIO6</text>
+<text x="56" y="616">D0   /   GPIO1</text>
+<path d="M308 495H465" class="v"/><text x="380" y="486" text-anchor="middle" class="s">3.3 V only</text>
+<path d="M308 525H465" class="g"/><path d="M308 555H465M308 585H465" class="i"/>
+<rect class="box" x="465" y="431" width="270" height="170"/>
+<text x="481" y="461" class="b">Pololu 3417</text>
+<text x="481" y="500">VIN</text><text x="481" y="530">GND</text>
+<text x="481" y="560">SDA</text><text x="481" y="590">SCL</text>
+<path d="M173 626V669" class="usb"/><text x="40" y="694">Host USB-C   ·   data + power</text>
+<path d="M308 611H376V681H465" class="d"/>
+<rect class="box" x="465" y="632" width="270" height="92"/>
+<text x="481" y="660" class="b">SN74AHCT125N</text>
+<text x="481" y="686">2   IN</text><text x="719" y="686" text-anchor="end">OUT   3</text>
+<text x="481" y="711" class="s">5 V LED supply   ·   100 nF</text>
+<rect class="box" x="927" y="431" width="215" height="293"/>
+<text x="944" y="461" class="b">Adafruit 1643</text>
+<text x="944" y="500">5 V DC   /   external</text>
+<text x="944" y="530">GND   /   common</text>
+<text x="944" y="564">+ 1000 µF   /   10 V</text>
+<text x="944" y="595" class="s">Observe polarity</text>
+<text x="944" y="686">DIN</text>
+<path d="M735 681H927" class="d"/><text x="831" y="668" text-anchor="middle">330 Ω</text>
+<text x="40" y="766" class="s">Join the XIAO, ToF, level shifter and pixel grounds. Keep the 5 V LED positive separate from USB and the servo rail.</text>
+<text x="40" y="790" class="s">See wiring.csv for every buffer connection. Disconnect power before changing connectors. This is a bench fixture.</text>
+</svg>

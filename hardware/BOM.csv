@@ -1,0 +1,26 @@
+Stage,Item,Qty,Selection or drawing,Use
+Gauge,ROBOTIS XL330-M288-T,1,https://www.generationrobots.com/en/403817-dynamixel-xl330-m288-t-servo-motor.html,One loose unit before buying more
+Gauge,FPX330-S102 hardware,1,https://www.generationrobots.com/en/403867-fpx330-s102-frame-for-dynamixel-x330.html,Sample tapping screws and check heads
+Gauge,M3 insert 4.6 mm OD x 5 mm,12,https://www.amazon.nl/s?k=M3x5x4.6+heat+set+insert,Eight installed plus samples
+Gauge,Calipers,1,https://www.amazon.nl/s?k=digital+caliper+150mm,Record measured clearances
+Print,PETG opaque assorted,1 kg,https://www.amazon.nl/s?k=PETG+filament+1.75,Check stiff links separately in PA12
+Print,Translucent PETG,1 sample,https://www.amazon.nl/s?k=translucent+PETG+1.75,34 diffuser
+Print,TPU 95A,1 sample,https://www.amazon.nl/s?k=TPU+95A+filament,06 soles
+Print,M3 socket head screws,4x12 mm and 4x8 mm,https://www.amazon.nl/s?k=M3+DIN+912+socket+head,Head rim + jaw carrier + chest
+Print,M2 TAP types for X330,20x4 mm and 102x6 mm and 2x8 mm,https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/,Nominal full robot total including supplied screws. Verify engagement first
+Print,M2 through screws 12 mm with nuts,2,https://www.amazon.nl/s?k=M2+12mm+pan+head+nuts,32 depth clamp. Heads at most 3.4 mm diameter by 2 mm tall
+Print,M2 flat washers and shim stock,1 assortment,https://www.amazon.nl/s?k=M2+shim+0.25mm,Confirm stack thickness at each joint
+Print,Insulating mounting tape and flexible retainer,1 set,https://www.amazon.nl/s?k=electronics+mounting+tape,PCB pad + lens indexing + strain relief
+Motion,ROBOTIS OpenRB-150,1,https://emanual.robotis.com/docs/en/parts/controller/openrb-150/,Serial1 TTL motion board
+Motion,3P ROBOTIS TTL EHR cable,1,https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/#connector-information,One isolated motor on bench
+Motion,Normally open momentary pushbutton,1,https://www.amazon.nl/s?k=momentary+normally+open+push+button,Deadman input D2
+Motion,Isolated adjustable current-limited bench DC source,1,https://www.amazon.nl/s?k=labvoeding+regelbaar+stroombegrenzing,5.0 V at terminal for one supported motor
+Motion,Inline fuse holder with 1.5 A DC fuse and latching DC cutoff,1 set,https://www.amazon.nl/s?k=inline+dc+fuse+holder,Size wiring and cutoff for actual supply. Verify interruption rating
+Face,Seeed Studio XIAO ESP32S3 Sense,1,https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/,Standard Sense with bundled camera and no headers
+Face,Pololu 3417 VL53L5CX breakout,1,https://www.pololu.com/product/3417,3.3 V VIN only in this wiring
+Face,Adafruit NeoPixel ring 12 RGB 1643,1,https://www.adafruit.com/product/1643,GRB 800 kHz
+Face,TI SN74AHCT125N,1,https://www.ti.com/product/SN74AHCT125,PDIP14 buffer on offboard fixture
+Face,330 ohm and 10k resistors plus 100 nF ceramic and 1000 uF 10 V electrolytic,1 set,https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices,Place bulk cap by ring and bypass next to IC
+Face,Isolated current-limited 5 V 1 A LED source,1,https://www.amazon.nl/s?k=labvoeding+regelbaar+stroombegrenzing,Independent positive rail
+Bench,USB-C data cables,2,https://www.amazon.nl/s?k=usb+c+data+kabel,One per controller
+Later,Additional XL330-M288-T,14,https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/,Wait until witness parts and case holes pass

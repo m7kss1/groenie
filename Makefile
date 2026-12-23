@@ -1,9 +1,27 @@
 .DEFAULT_GOAL := help
 RUN = uv run --locked python -m groenie
 PORT ?= 8765
+CYCLES ?= 20
+WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
+	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
+	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all four"
+	@echo "make office-test — Test patrol and tracking, then compare two walking profiles"
+	@echo "make office-browser — Check the full Studio in Chromium"
+	@echo "make office-clip — Render an office MP4 with MuJoCo"
+	@echo "make lab — Launch v01 Lab and Foxglove locally, add TAILNET=1 to share"
+	@echo "make lab-record — Record all four experiments to build/lab/runs"
+	@echo "make lab-test — Check recording, replay and policy handling without downloading weights"
+	@echo "make desk-clip — Render a v01 desk companion session in MuJoCo"
+	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in v01 MuJoCo"
+	@echo "make hardware-kit — Generate and check the v01 fit kit, assembly and digital twin"
+	@echo "make hardware-fw — Compile OpenRB and XIAO firmware without flashing"
+	@echo "make v01-clip — Render the tethered v01 prototype walking in MuJoCo"
+	@echo "make walk     — Test the fitted gait and write a trace in build/walk"
+	@echo "make walk-clip — Render the walking trial at real-time speed"
+	@echo "make walk-fit — Run the optional CPU gait search"
 	@echo "make site     — Build the static 3D demo and assembly downloads in build/pages"
 	@echo "make site-check — Exercise the Pages build in Chromium"
 	@echo "make head     — Bundle the first C09 head assembly in build/Groenie-C09-Head-NL.zip"
@@ -53,8 +71,8 @@ mass:
 
 test: firmware
 	ctest --test-dir build/firmware --output-on-failure
-	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09
-	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
 	uv run --locked python -m pytest -q
 
 clip: firmware
@@ -69,3 +87,99 @@ site: firmware
 
 site-check: site
 	uv run --no-project --python 3.12 --with playwright==1.66.1 python tools/check_site.py
+
+
+.PHONY: walk walk-clip walk-fit
+walk: firmware
+	uv run --locked python -m tools.walk --cycles $(CYCLES)
+
+walk-clip: firmware
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.walk --cycles $(CYCLES) --record
+
+walk-fit: firmware
+	OPENBLAS_NUM_THREADS=1 uv run --locked python -m groenie.fit_walk --workers $(WORKERS)
+
+.PHONY: hardware-model hardware-check hardware-fw hardware-kit c10-clip c10-fit v01-clip v01-fit
+V01 = uv run --locked --with manifold3d==4.0.0 python -m model.C10
+hardware-model: firmware
+	$(V01).build
+	$(V01).twin
+
+hardware-check: hardware-model
+	uv run --locked python -m pytest -q model/C10/course_checks.py
+	$(V01).check
+	uv run --locked python -m tools.walk --c10 --out build/C10/walk
+
+hardware-kit: hardware-check
+	uv run --locked python -m tools.hardware_kit
+
+hardware-fw:
+	bash hardware/build.sh
+
+c10-clip: v01-clip
+c10-fit: v01-fit
+
+v01-clip: hardware-model
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.walk --c10 --record --cycles $(CYCLES) --out build/C10/film
+
+v01-fit: hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked python -m groenie.fit_walk --c10 --workers $(WORKERS)
+
+.PHONY: navigate navigate-clip
+navigate: hardware-model
+	uv run --locked python -m groenie.navigation
+
+navigate-clip: hardware-model
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.avoidance
+
+.PHONY: desk-clip
+desk-clip: hardware-model
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.desk_clip
+
+.PHONY: lab lab-models lab-record lab-test
+LAB = uv run --locked --extra lab python -m groenie.lab
+LAB_PORT ?= 8766
+FOXGLOVE_PORT ?= 8767
+MODE ?= all
+SPEED ?= 0.1
+DELAY ?= 20
+
+lab-models:
+	$(LAB).policy
+
+lab: hardware-model lab-models
+	$(LAB) serve --port $(LAB_PORT) --ws-port $(FOXGLOVE_PORT) $(if $(filter 1,$(TAILNET)),--tailnet)
+
+lab-record: hardware-model lab-models
+	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
+
+lab-test: hardware-model
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py --junitxml=build/office/tests.xml
+
+.PHONY: office office-web office-record office-clip office-test office-browser office-benchmark
+SCENARIO ?= office
+OFFICE_PORT ?= 8768
+
+office-web: build/office/studio/index.html
+
+build/office/studio/index.html: tools/build_studio.sh
+	bash tools/build_studio.sh
+
+office: office-web hardware-model
+	@test -f build/office/benchmark.json || $(LAB).benchmark
+	$(LAB).studio --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
+
+office-record: hardware-model
+	$(LAB).studio --record --scenario $(SCENARIO) --delay $(DELAY)
+
+office-clip: hardware-model
+	uv run --locked --extra lab --with imageio-ffmpeg==0.6.0 python -m tools.office_clip --scenario $(SCENARIO)
+
+office-benchmark: hardware-model
+	$(LAB).benchmark
+
+office-test: lab-test office-benchmark
+
+office-browser: office-web hardware-model
+	uv run --locked --extra lab --with playwright==1.66.1 python -m playwright install chromium --only-shell
+	uv run --locked --extra lab --with playwright==1.66.1 python -m tools.office_browser

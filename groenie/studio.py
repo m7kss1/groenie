@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP, Image
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 
+from .desk import Desk
 from .firmware import TICK, Command
 from .media import VIEWS, Cameras
 from .sim import Simulation
@@ -20,6 +21,7 @@ from .stream import mesh_packet, pose_event
 
 
 def make_app(sim, cameras, *, tailnet=None):
+    sim.desk = Desk(cameras)
     packet = mesh_packet(sim.model)
     server = FastMCP("Groenie", stateless_http=True, json_response=True)
 
@@ -37,12 +39,15 @@ def make_app(sim, cameras, *, tailnet=None):
 
     @server.tool()
     async def pose(
-        expression: Literal["idle", "curious", "working", "success", "alert"] = "idle",
+        expression: Literal[
+            "idle", "curious", "working", "success", "alert", "rest", "greet", "sleeping", "sad"
+        ] = "idle",
         yaw: float = 0,
         pitch: float = 0,
     ) -> dict[str, object]:
         """Set a simulated expression and gaze in degrees. Yaw ±40 (positive left),
-        pitch ±12 (positive up). Motion is rate-limited. No walking or physical I/O."""
+        pitch ±12 (positive up). Switches to manual mode until reset or Desk pet.
+        Motion is rate-limited. No walking or physical I/O."""
         sim.set_command(Command(expression, yaw, pitch))
         return sim.telemetry()["command"]
 
@@ -109,7 +114,17 @@ def make_app(sim, cameras, *, tailnet=None):
             values = await request.json()
             if not isinstance(values, dict):
                 return Response(status_code=400)
-            if action == "auto" and isinstance(values.get("enabled"), bool):
+            if action == "mode" and values.get("mode") in ("pet", "manual"):
+                if values["mode"] == "manual":
+                    sim.set_command(Command())
+                elif not sim.desk.enabled:
+                    sim.autonomous = True
+                    sim.desk.reset()
+            elif action == "event":
+                sim.desk.event(**values)
+            elif action == "auto" and isinstance(values.get("enabled"), bool):
+                if sim.desk.enabled:
+                    sim.set_command(Command())
                 sim.autonomous = values["enabled"]
             elif action == "nudge":
                 sim.nudge()

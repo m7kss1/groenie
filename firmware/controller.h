@@ -7,7 +7,7 @@ extern "C" {
 #endif
 
 enum { GROENIE_AXES = 15 };
-enum Expression { IDLE, CURIOUS, WORKING, SUCCESS, ALERT };
+enum Expression { IDLE, CURIOUS, WORKING, SUCCESS, ALERT, REST, GREET, SLEEPING, SAD };
 
 typedef struct {
     float yaw;          // positive towards robot's left
@@ -33,7 +33,7 @@ typedef struct {
     float blink_at;
     float startle_age, startle_side;
     uint32_t random_state;
-    float blink, mouth;  // 0..1 eye dimmer and filtered voice level
+    float blink, mouth;  // 0..1 eye dimmer and filtered jaw opening
 } GroenieState;
 
 int groenie_state_size(void);

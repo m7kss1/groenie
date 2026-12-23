@@ -9,7 +9,7 @@ import numpy as np
 
 from . import ROOT
 
-EXPRESSIONS = ("idle", "curious", "working", "success", "alert")
+EXPRESSIONS = ("idle", "curious", "working", "success", "alert", "rest", "greet", "sleeping", "sad")
 AXES = 15
 TICK = 0.01
 

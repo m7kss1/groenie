@@ -119,7 +119,8 @@ function blend(out, a, b, t) {
 const presets={portrait:[.36,.135], front:[0,.035], side:[Math.PI/2,.055], rear:[Math.PI+.36,.15]}
 
 export async function showRobot(canvas, onFPS, onFailure, playback=null) {
-  const gl=canvas.getContext('webgl2',{alpha:!!playback,antialias:true})
+  const showcase=playback && playback.showcase!==false
+  const gl=canvas.getContext('webgl2',{alpha:!!showcase,antialias:true})
   if (!gl) throw Error('WebGL 2 unavailable')
   const p=program(gl)
   const locations={}
@@ -140,8 +141,8 @@ export async function showRobot(canvas, onFPS, onFailure, playback=null) {
   const triangles=elements.length
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,elements,gl.STATIC_DRAW)
-  gl.uniform1i(loc('showcase'), playback ? 1 : 0)
-  if (playback) gl.clearColor(0,0,0,0)
+  gl.uniform1i(loc('showcase'), showcase ? 1 : 0)
+  if (showcase) gl.clearColor(0,0,0,0)
   else gl.clearColor(.875,.902,.886,1)
   gl.enable(gl.DEPTH_TEST)
   const links=new Float32Array(16*bones)
@@ -160,7 +161,7 @@ export async function showRobot(canvas, onFPS, onFailure, playback=null) {
   }
   canvas.onlostpointercapture=()=>dragging=null
   canvas.onwheel=e=>{
-    if(playback && !e.ctrlKey) return
+    if(showcase && !e.ctrlKey) return
     e.preventDefault()
     zoom=Math.min(.85,Math.max(.285,zoom*Math.exp(e.deltaY*.001)))
   }
@@ -208,7 +209,12 @@ export async function showRobot(canvas, onFPS, onFailure, playback=null) {
     const x=Math.sin(az)*Math.cos(el),y=-Math.cos(az)*Math.cos(el),z=Math.sin(el)
     // Follow the midpoint of the two supports, preserving trunk sway.
     const left=6*16+12, right=11*16+12
-    const cx=(links[left]+links[right])/2, cy=(links[left+1]+links[right+1])/2
+    let cx=(links[left]+links[right])/2, cy=(links[left+1]+links[right+1])/2
+    if(playback && !showcase){
+      // Keep C10 in frame when the upper body leaves the support polygon.
+      const head=15*16+12
+      cx+=.45*(links[head]-cx);cy+=.45*(links[head+1]-cy)
+    }
     const focus=.163 + .078*Math.max(0,(.58-radius)/.270)
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     gl.uniform3f(loc('camera'),cx+radius*x,cy+radius*y,focus+radius*z)

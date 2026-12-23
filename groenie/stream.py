@@ -42,13 +42,27 @@ def simplify(xyz, normals, faces):
     return xyz[keep], normals[keep], new_faces.reshape(-1, 3)
 
 
-def mesh_packet(model):
-    """Bake the visual geoms into link-local buffers once, including CAD normals."""
-    chunks = []
-    triangles = []
-    base = 0
+def stl_normals(xyz, faces):
+    """Split sharp corners on STL parts which have no authored vertex normals."""
+
+    def unit(v):
+        return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-14)
+
+    a, b, c = xyz[faces].transpose(1, 0, 2)
+    flat = unit(np.cross(b - a, c - a))
+    accum = np.zeros_like(xyz)
+    np.add.at(accum, faces, flat[:, None, :])
+    smooth = unit(accum)[faces]
+    aligned = np.sum(smooth * flat[:, None, :], axis=2, keepdims=True) > 0.89
+    corners = np.where(aligned, smooth, flat[:, None, :]).reshape(-1, 3)
+    keys = np.column_stack((faces.ravel(), np.rint(corners * 127).astype(int)))
+    _, keep, indices = np.unique(keys, axis=0, return_index=True, return_inverse=True)
+    return xyz[faces.ravel()[keep]], corners[keep], indices.reshape(-1, 3)
+
+
+def link_meshes(model, *, stl=False):
+    """Yield the same link-local CAD geometry for WebGL and Foxglove."""
     rotation = np.empty(9)
-    signal = model.material("signal").id
     for i in np.flatnonzero(model.geom_group == 2):
         mesh = model.geom_dataid[i]
         start = model.mesh_vertadr[mesh]
@@ -62,6 +76,18 @@ def mesh_packet(model):
         normals = model.mesh_normal[normal_start : normal_start + n] @ rot.T
 
         xyz, normals, faces = simplify(xyz, normals, faces)
+        if stl:
+            xyz, normals, faces = stl_normals(xyz, faces)
+        yield i, xyz, normals, faces
+
+
+def mesh_packet(model, *, stl=False):
+    """Bake the visual geoms into link-local buffers once, including CAD normals."""
+    chunks = []
+    triangles = []
+    base = 0
+    signal = model.material("signal").id
+    for i, xyz, normals, faces in link_meshes(model, stl=stl):
         n = len(xyz)
         # Stride 16. Positions in 10 μm units, signed normals, sRGB, bone and LED.
         vertices = np.zeros((n, 16), dtype=np.uint8)

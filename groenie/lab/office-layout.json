@@ -1,0 +1,78 @@
+{
+  "configById": {
+    "3D!robot": {
+      "cameraState":{"distance":1.03,"perspective":true,"phi":63,"target":[0,0,0],"targetOffset":[0,0,0.045],"targetOrientation":[0,0,0,1],"thetaOffset":-53,"fovy":39,"near":0.708,"far":32},
+      "followMode":"follow-pose","followTf":"inspection",
+      "scene":{"backgroundColor":"#c3d6d3","transforms":{"showLabel":false}},
+      "topics":{"/groenie/scene":{"visible":true},"/groenie/path":{"visible":true}},
+      "layers":{},"transforms":{
+        "frame:inspection":{"visible":false},
+        "frame:screen":{"visible":false},
+        "frame:blue_cube":{"visible":false},
+        "frame:orange_ball":{"visible":false},
+        "frame:world":{"visible":false},
+        "frame:trunk":{"visible":false},
+        "frame:left_yaw":{"visible":false},
+        "frame:left_hip":{"visible":false},
+        "frame:left_thigh":{"visible":false},
+        "frame:left_shin":{"visible":false},
+        "frame:left_foot":{"visible":false},
+        "frame:right_yaw":{"visible":false},
+        "frame:right_hip":{"visible":false},
+        "frame:right_thigh":{"visible":false},
+        "frame:right_shin":{"visible":false},
+        "frame:right_foot":{"visible":false},
+        "frame:neck":{"visible":false},
+        "frame:tilt":{"visible":false},
+        "frame:pan":{"visible":false},
+        "frame:head":{"visible":false},
+        "frame:jaw":{"visible":false}
+      }
+    },
+    "3D!office": {
+      "cameraState":{"distance":11.9,"perspective":true,"phi":32,"target":[0,0,0],"targetOffset":[0,0,0.35],"targetOrientation":[0,0,0,1],"thetaOffset":-144,"fovy":49,"near":0.01,"far":32},
+      "followMode":"follow-pose","followTf":"world",
+      "scene":{"backgroundColor":"#253437","transforms":{"showLabel":false}},
+      "topics":{"/groenie/scene":{"visible":true},"/groenie/path":{"visible":true}},
+      "layers":{},"transforms":{
+        "frame:inspection":{"visible":false},
+        "frame:screen":{"visible":false},
+        "frame:blue_cube":{"visible":false},
+        "frame:orange_ball":{"visible":false},
+        "frame:world":{"visible":false},
+        "frame:trunk":{"visible":false},
+        "frame:left_yaw":{"visible":false},
+        "frame:left_hip":{"visible":false},
+        "frame:left_thigh":{"visible":false},
+        "frame:left_shin":{"visible":false},
+        "frame:left_foot":{"visible":false},
+        "frame:right_yaw":{"visible":false},
+        "frame:right_hip":{"visible":false},
+        "frame:right_thigh":{"visible":false},
+        "frame:right_shin":{"visible":false},
+        "frame:right_foot":{"visible":false},
+        "frame:neck":{"visible":false},
+        "frame:tilt":{"visible":false},
+        "frame:pan":{"visible":false},
+        "frame:head":{"visible":false},
+        "frame:jaw":{"visible":false}
+      }
+    },
+    "Image!eye":{"imageMode":{"imageTopic":"/groenie/eye","synchronize":false,"rotation":0,"annotations":{}}},
+    "Plot!feet": {
+      "paths": [
+        {"value":"/groenie/state.left_N","label":"Left foot (N)","enabled":true,"timestampMethod":"receiveTime"},
+        {"value":"/groenie/state.right_N","label":"Right foot (N)","enabled":true,"timestampMethod":"receiveTime"}
+      ],
+      "showLegend":true,"isSynced":true,"xAxisVal":"timestamp","followingViewWidth":6
+    },
+    "RawMessages!state":{"topicPath":"/groenie/state"}
+  },
+  "globalVariables":{},"userNodes":{},"linkedGlobalVariables":[],"playbackConfig":{"speed":1},
+  "layout":{
+    "direction":"row","splitPercentage":68,
+    "first":{"direction":"column","splitPercentage":74,"first":"3D!robot","second":"Plot!feet"},
+    "second":{"direction":"column","splitPercentage":40,"first":"3D!office",
+      "second":{"direction":"column","splitPercentage":55,"first":"Image!eye","second":"RawMessages!state"}}
+  }
+}

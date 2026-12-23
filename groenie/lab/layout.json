@@ -1,0 +1,35 @@
+{
+  "configById": {
+    "ImageViewPanel!rgb": {"cameraTopic":"/groenie/eye","mode":"fit","enabledMarkerTopics":[]},
+    "ImageViewPanel!range": {"cameraTopic":"/groenie/depth","mode":"fit","enabledMarkerTopics":[]},
+    "Plot!support": {
+      "paths": [
+        {"value":"/groenie/state.left_N","label":"Left foot (N)","enabled":true,"timestampMethod":"receiveTime"},
+        {"value":"/groenie/state.right_N","label":"Right foot (N)","enabled":true,"timestampMethod":"receiveTime"}
+      ],
+      "showLegend":true,"isSynced":true,"xAxisVal":"timestamp"
+    },
+    "Plot!path": {
+      "paths": [
+        {"value":"/groenie/state.forward_m","label":"Forward (m)","enabled":true,"timestampMethod":"receiveTime"},
+        {"value":"/groenie/state.left_m","label":"Left (m)","enabled":true,"timestampMethod":"receiveTime"}
+      ],
+      "showLegend":true,"isSynced":true,"xAxisVal":"timestamp"
+    },
+    "RawMessages!state": {"topicPath":"/groenie/state"},
+    "RawMessages!joints": {"topicPath":"/groenie/joints"}
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "linkedGlobalVariables": [],
+  "playbackConfig": {"speed":1},
+  "layout": {
+    "direction":"row", "splitPercentage":70,
+    "first":{
+      "direction":"column","splitPercentage":47,
+      "first":{"direction":"row","splitPercentage":63,"first":"ImageViewPanel!rgb","second":"ImageViewPanel!range"},
+      "second":{"direction":"column","first":"Plot!support","second":"Plot!path"}
+    },
+    "second":{"direction":"column","first":"RawMessages!state","second":"RawMessages!joints"}
+  }
+}

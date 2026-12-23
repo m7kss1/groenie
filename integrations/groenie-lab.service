@@ -1,0 +1,18 @@
+[Unit]
+Description=Groenie v01 MuJoCo lab and Foxglove telemetry
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/groenie
+Environment=UV_PROJECT_ENVIRONMENT=build/lab/venv
+ExecStart=%h/.local/bin/uv run --offline --locked --extra lab python -m groenie.lab serve --tailnet
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=10
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,91 @@
+# Groenie v01 office simulator
+
+Groenie patrols an 8 × 6 m office or watches objects presented to its camera. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
+
+![The robot centring the blue cube while an orange ball crosses its field of view](office.png)
+
+## Start the lab
+
+Use a Linux x86-64 machine with Git, curl, Bash, GNU Make, CMake, a C++ compiler, uv and EGL. Mesa software rendering works on a headless host. On Ubuntu the graphics packages are `libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri`.
+
+```sh
+make office
+```
+
+Open [the lab](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch builds the robot, the web client and a six-run baseline. Allow several minutes, a few GB of temporary storage and an internet connection during setup. The browser build uses a temporary Node installation and keeps the compiled client under `build/office/studio/`. A different simulator host can reuse this directory.
+
+| Action | Command |
+| --- | --- |
+| Share one simulation over Tailscale | `make office TAILNET=1` |
+| Start with a moving ball | `make office SCENARIO=track` |
+| Record all four experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
+| Film a run with a separate MuJoCo camera | `make office-clip SCENARIO=recover` |
+| Build only the web client | `make office-web` |
+
+The server binds to loopback by default. Tailscale mode adds only the device's Tailnet IPv4 address. The terminal prints the URL. Anyone with access to that port can switch the shared run, start or stop recording and read the recordings. Restrict access to trusted peers with Tailnet rules. Keep this historical client off the public internet.
+
+## Experiments
+
+| Button | CLI value | Duration | What to watch |
+| --- | --- | ---: | --- |
+| Patrol | `office` | 60 s | A slatted planter triggers braking. A trunk gyro ends the turn. Watch the feet approach chair casters. |
+| Follow ball | `track` | 14 s | The orange target changes height, distance and bearing. The robot aims its head from the image. |
+| Occlusion | `recover` | 14 s | A solid screen repeatedly hides the ball. The controller holds its last bearing for 350 ms, searches and reacquires it. |
+| Pick blue | `select` | 14 s | The blue cube stays selected as an orange ball passes through the camera view. |
+
+Press a scenario to restart it. Changing the delay resets the episode. **Record** starts a fresh, bounded trial. **Stop** saves a partial-length recording. Automatic repeats use memory only. During recording, scenario switches are blocked. Results lists the latest 30 files. Older files remain in `build/office/runs/`. Recording requires at least 1 GB of free storage.
+
+The three vision experiments keep Groenie standing. The objects follow scripted trajectories as if held up by a person. Image processing at 10 Hz measures the centroid of saturated pixels of the selected colour. Head yaw and pitch corrections use the measured joint angles, camera field of view and pixel error. The controller has no access to the object's simulated position. Similar colours, lighting changes and unfamiliar shapes remain untested. Coverage counts detections across all sampled images including occlusions. Error is measured only on frames with a detection. An error of −1 means no detection. The first lock counts as an acquisition.
+
+## Motion and instrumentation
+
+[Office geometry](../groenie/lab/office.py) supplies both MuJoCo and the exported GLB. The room has eight desks, office chairs, a lounge, a meeting table, plants and low cutaway perimeter walls. Furniture is fixed. MuJoCo handles contacts, camera projection and 64 ideal range rays. Decorative details can be visible without adding collision volume. The 16 moving CAD links are embedded in MCAP and attached to live body transforms.
+
+The v01 profile uses the XL330 simulation with delay, voltage and torque limits. [Patrol](../groenie/lab/patrol.py) retimes foot lift and lateral weight transfer for forward walking and retains the calibrated turning gait. The head tips down during walking to see low obstacles. A range under 35 cm initiates braking. The robot rechecks after turning. A furniture contact at any physics substep or a balance limit ends the trial. The path overlay is for evaluation. The controller does not plan from a map. The original v01 baseline and the Pollen ONNX experiments remain available in the [policy lab](lab.md).
+
+| Data | Rate |
+| --- | ---: |
+| Physics and contact checks | 500 Hz |
+| Joint targets | 100 Hz |
+| `/groenie/state`, `/groenie/joints`, `/groenie/imu` | 50 Hz |
+| `/groenie/tf`, `/groenie/view` | 25 Hz |
+| `/groenie/eye`, `/groenie/tof`, `/groenie/depth`, `/groenie/focus`, `/groenie/path` | 5 Hz |
+| `/groenie/scene` | Once per run and on live subscription |
+
+The 50 Hz force plot can miss short peaks. The comparison uses the maximum sole sensor sample across all 500 Hz substeps. Lift is the median of peak sole clearances over 40 half-cycles. Drift is signed sideways displacement. Tilt is the maximum trunk angle from vertical. The level-ground comparison uses the same HOME pose and 20 cycles at each delay, with the head neutral. Patrol additionally moves the head and turns.
+
+## Verification
+
+```sh
+make test
+make office-test
+make office-browser
+```
+
+* `make test` runs controller tests, lint, formatting and Python checks.
+* `make office-test` tests all three delays in a furnished scene, forces a collision to check the stop condition, tests tracking and recovery from rendered images, validates MCAP range requests and exercises WebSocket subscriptions. It also compares the baseline and office gait. Outputs are `build/office/tests.xml` and `build/office/benchmark.json`.
+* `make office-browser` uses headless Chromium and a separate loopback simulation with temporary recordings. It checks Studio panels, switching targets, recording and opening the replay.
+* `make office-record SCENARIO=all` creates self-contained MCAP files, JSON summaries and `build/office/office.glb`. The real-time server can stay online during these experiments.
+
+The tests cover deterministic simulated starts on a smooth floor. Cables, thresholds, moving people, real servo tolerances and recovery after a fall need separate experiments. All profiles here are simulation-only.
+
+## Foxglove Studio
+
+The [build script](../tools/build_studio.sh) pins a [mirror of the open-source Foxglove Studio 1.86 code](https://github.com/min-zou/foxglove/tree/a65add813d0c1271a21a023a08fd66252dc9a054) and verifies the source archive, tooling and Git LFS objects. It ships the MPL-2.0 license, a source pointer and the adjusted default sidebar source alongside the client. This is the historical web app with local layouts and panels. Cloud accounts, hosted sharing and the commercial platform are outside this deployment.
+
+Open [Studio alone](http://127.0.0.1:8768/studio), [replay the latest patrol](http://127.0.0.1:8768/replay), download [the layout](http://127.0.0.1:8768/layout.json) or inspect [the JSON report](http://127.0.0.1:8768/report.json). The embedded browser connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. The separate lab's SDK endpoint stays on port 8767. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
+
+For a persistent Tailnet service, first build the v01 model, browser and benchmark. The [example user unit](../integrations/groenie-office.service) assumes a checkout at `~/groenie` and uv under `~/.local/bin`.
+
+```sh
+make office-web office-benchmark
+UV_PROJECT_ENVIRONMENT=build/lab/venv uv sync --locked --extra lab
+mkdir -p ~/.config/systemd/user
+cp integrations/groenie-office.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now groenie-office
+```
+
+## Design references
+
+NVIDIA's [Isaac Sim office navigation tutorial](https://docs.isaacsim.omniverse.nvidia.com/5.1.0/ros2_tutorials/tutorial_ros2_multi_navigation.html) illustrates why the robot's sensor height matters for obstacle geometry. [Habitat's camera tutorial](https://aihabitat.org/docs/habitat-lab/habitat-sim-demo.html) demonstrates paired colour and depth observations. This original office uses MuJoCo for both sensor modalities. Foxglove [SceneUpdate](https://docs.foxglove.dev/docs/sdk/schemas/scene-update) carries the scene geometry.

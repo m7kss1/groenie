@@ -6,6 +6,9 @@ WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
+	@echo "make lab — Launch C10 Lab and Foxglove locally, add TAILNET=1 to share"
+	@echo "make lab-record — Record all four experiments to build/lab/runs"
+	@echo "make lab-test — Check recording, replay and policy handling without downloading weights"
 	@echo "make desk-clip — Render a C10 desk companion session in MuJoCo"
 	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in C10 MuJoCo"
 	@echo "make hardware-kit — Generate and check the C10 fit kit, assembly and digital twin"
@@ -124,3 +127,23 @@ navigate-clip: hardware-model
 .PHONY: desk-clip
 desk-clip: hardware-model
 	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.desk_clip
+
+.PHONY: lab lab-models lab-record lab-test
+LAB = uv run --locked --extra lab python -m groenie.lab
+LAB_PORT ?= 8766
+FOXGLOVE_PORT ?= 8767
+MODE ?= all
+SPEED ?= 0.1
+DELAY ?= 20
+
+lab-models:
+	$(LAB).policy
+
+lab: hardware-model lab-models
+	$(LAB) serve --port $(LAB_PORT) --ws-port $(FOXGLOVE_PORT) $(if $(filter 1,$(TAILNET)),--tailnet)
+
+lab-record: hardware-model lab-models
+	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
+
+lab-test: hardware-model
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py

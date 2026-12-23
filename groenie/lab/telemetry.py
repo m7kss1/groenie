@@ -1,0 +1,216 @@
+"""The live Foxglove server and MCAP file share the same channels and clock."""
+
+import base64
+import json
+import time
+
+import foxglove as fg
+import numpy as np
+from foxglove.channels import CompressedImageChannel, FrameTransformsChannel, RawImageChannel
+from foxglove.messages import (
+    CompressedImage,
+    FrameTransform,
+    FrameTransforms,
+    Quaternion,
+    RawImage,
+    Timestamp,
+    Vector3,
+)
+from mcap.reader import make_reader
+from mcap_protobuf.decoder import DecoderFactory
+
+from .policy import REVISION, WEIGHTS
+
+EYE = "/groenie/eye"
+VIEW = "/groenie/view"
+STATE = "/groenie/state"
+
+
+def schema(value):
+    if isinstance(value, dict):
+        return {"type": "object", "properties": {k: schema(v) for k, v in value.items()}}
+    if isinstance(value, list):
+        return {"type": "array", "items": schema(value[0])}
+    if isinstance(value, bool):
+        return {"type": "boolean"}
+    return {"type": "string" if isinstance(value, str) else "number"}
+
+
+def transforms(sim, stamp):
+    links = []
+    for i in range(1, sim.model.nbody):
+        x, y, z = sim.data.xpos[i]
+        w, a, b, c = sim.data.xquat[i]
+        links.append(
+            FrameTransform(
+                timestamp=stamp,
+                parent_frame_id="world",
+                child_frame_id=sim.model.body(i).name,
+                translation=Vector3(x=x, y=y, z=z),
+                rotation=Quaternion(w=w, x=a, y=b, z=c),
+            )
+        )
+    return FrameTransforms(transforms=links)
+
+
+class Stream:
+    def __init__(self):
+        self.context = fg.Context()
+        self.channels = {}
+        self.eye = CompressedImageChannel(EYE, context=self.context)
+        self.depth = RawImageChannel("/groenie/depth", context=self.context)
+        self.tf = FrameTransformsChannel("/groenie/tf", context=self.context)
+        self.epoch = self.last = 0
+
+    def serve(self, host, port):
+        return fg.start_server(
+            host=host, port=port, name="Groenie C10", capabilities=[], context=self.context
+        )
+
+    def start(self):
+        self.epoch = max(self.last + 10_000_000, time.time_ns())
+        self.jpeg = b""
+        self.ranges = []
+
+    def clock(self, trial):
+        self.last = self.epoch + trial.tick * 10_000_000
+        return self.last
+
+    def send(self, name, obj, t):
+        if name not in self.channels:
+            self.channels[name] = fg.Channel(
+                "/groenie/" + name,
+                context=self.context,
+                schema={"title": "groenie." + name, **schema(obj)},
+            )
+        self.channels[name].log(obj, log_time=t)
+
+    def policy(self, trial):
+        walker = trial.walker
+        self.send(
+            "policy",
+            {
+                "network": trial.mode,
+                "observation": walker.obs.tolist(),
+                "action_rad": dict(zip(walker.names, walker.action.tolist(), strict=True)),
+            },
+            self.clock(trial),
+        )
+
+    def publish(self, trial, run_id):
+        """Emit state at 50 Hz, link transforms at 25 Hz and optical data at 5 Hz."""
+        sim = trial.sim
+        tick = trial.tick
+        t = self.clock(trial)
+        state = trial.state()
+        self.send("state", state, t)
+        d = sim.data
+        self.send(
+            "imu",
+            {k: d.sensor(k).data.tolist() for k in ("gyro", "accel", "head_gyro", "head_accel")},
+            t,
+        )
+        motor = sim.motors
+        self.send(
+            "joints",
+            {
+                name: {
+                    "angle_rad": float(d.qpos[sim.qaddr[i]]),
+                    "target_rad": float(sim.controller.target[i]),
+                    "delayed_rad": float(motor.target[i]),
+                    "torque_Nm": float(motor.torque[i]),
+                    "input_A": float(motor.current[i] * motor.duty[i]),
+                }
+                for i, name in enumerate(sim.controller.names)
+            },
+            t,
+        )
+        if tick % 4 and not trial.result:
+            return None
+        stamp = Timestamp(*divmod(t, 1_000_000_000))
+        self.tf.log(transforms(sim, stamp), log_time=t)
+        if tick % 20 == 0:
+            self.jpeg = trial.eye.capture("head_camera", "JPEG")
+            self.eye.log(
+                CompressedImage(timestamp=stamp, frame_id="head", format="jpeg", data=self.jpeg),
+                log_time=t,
+            )
+            if sim.desk:
+                detector = sim.desk
+                yaw, pitch = detector.bearing or (0, 0)
+                self.send(
+                    "tracking",
+                    {
+                        "visible": detector.bearing is not None,
+                        "yaw_deg": yaw,
+                        "pitch_deg": pitch,
+                        "observed_s": -1 if detector.observed_at is None else detector.observed_at,
+                        "interest": detector.pet.interest(d.time),
+                        "attention": detector.pet.attention,
+                    },
+                    t,
+                )
+            depth = sim.tof()
+            self.ranges = depth.ravel().round(4).tolist()
+            self.send("tof", {"meters": self.ranges}, t)
+            # False colour preview. The exact ray ranges are in /groenie/tof.
+            image = np.zeros((8, 8, 3), dtype=np.uint8)
+            image[depth > 0] = [66, 122, 102]
+            image[(depth > 0) & (depth < 0.7)] = [191, 232, 46]
+            image[(depth > 0) & (depth < 0.3)] = [255, 115, 64]
+            self.depth.log(
+                RawImage(
+                    timestamp=stamp,
+                    frame_id="head",
+                    width=8,
+                    height=8,
+                    encoding="rgb8",
+                    step=24,
+                    data=image.tobytes(),
+                ),
+                log_time=t,
+            )
+            self.send(
+                "experiment",
+                {
+                    "id": run_id,
+                    "body": "C10",
+                    "controller": trial.mode,
+                    "sha256": WEIGHTS.get(trial.mode, ""),
+                    "revision": REVISION if trial.walker else "",
+                    "physics_s": sim.model.opt.timestep,
+                    "delay_ms": trial.delay,
+                    "source_V": motor.config.voltage,
+                    "requested_m_s": trial.speed,
+                },
+                t,
+            )
+        view = {
+            "id": run_id,
+            "state": state,
+            "t": state["time_s"],
+            "ranges": self.ranges,
+            "led": sim.controller.ring.tolist(),
+            "links": np.column_stack((d.xpos, d.xquat)).round(6).ravel().tolist(),
+        }
+        self.send("view", view, t)
+        return view
+
+
+def replay(path):
+    """Read the recorded view and camera from MCAP. No second simulation or sidecar trace."""
+    frames, images = [], {}
+    factory = DecoderFactory()
+    with path.open("rb") as f:
+        reader = make_reader(f)
+        for desc, channel, msg in reader.iter_messages(topics=[EYE, VIEW]):
+            if channel.topic == VIEW:
+                frames.append((msg.log_time, json.loads(msg.data)))
+            else:
+                decode = factory.decoder_for(channel.message_encoding, desc)
+                jpeg = decode(msg.data).data
+                images[msg.log_time] = base64.b64encode(jpeg).decode()
+    for t, frame in frames:
+        if t in images:
+            frame["eye"] = images[t]
+    return [frame for _, frame in frames]

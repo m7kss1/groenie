@@ -10,6 +10,20 @@ Groenie is a robot cat for [GroeneAI](https://github.com/groeneai), the coding a
 
 [![Groenie C09 in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
+## C10 · Research lab
+
+Run `make lab` and open [localhost:8766](http://127.0.0.1:8766/). Move the ball, compare the fitted gait with Pollen's **VelStand** and **Alpha Walk** ONNX networks, or replay a recorded trial. The browser view works without a desktop client. For deeper inspection, connect Foxglove to `ws://127.0.0.1:8767` or download an MCAP.
+
+[Experiments and setup](docs/lab.md) · [Foxglove layout](groenie/lab/layout.json) · [Pinned policy adapter](groenie/lab/policy.py)
+
+| Command | Result |
+| --- | --- |
+| `make lab TAILNET=1` | Share the lab and Foxglove stream on this host's Tailscale IPv4 address |
+| `make lab-record` | Save four C10 trials under `build/lab/runs/` |
+| `make lab-test` | Check the observation mapping, WebSocket, recordings and replay offline |
+
+The Pollen networks are experimental. A run can drift or lose balance. This lab performs inference in simulation only.
+
 ## Desk pet
 
 Start the [MuJoCo studio](#quick-start) and select **I'm here**. Groenie lifts his head, smiles and settles down. Drag on the dotted pad or use the arrow keys to offer a virtual hand. **Step away** makes him watch you leave and, if nothing else happens, fall asleep in seven seconds.

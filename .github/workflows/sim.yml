@@ -35,6 +35,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
       - name: Test C++ control, MuJoCo, vision and MCP
         run: make test
+      - name: Check C10 Foxglove telemetry, MCAP replay and ONNX adapter
+        run: make lab-test
       - name: Verify the embedded build without the host adapter
         run: |
           cmake -S firmware -B build/core -DGROENIE_HOST=OFF

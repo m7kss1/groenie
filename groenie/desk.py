@@ -164,6 +164,8 @@ class Desk:
         self.enabled = True
         self.pet = Companion(self.sim.data.time)
         self.next_image = self.sim.data.time
+        self.observed_at = None
+        self.bearing = None
         self.destination = self.home
         self.place(self.home)
 
@@ -187,6 +189,8 @@ class Desk:
             step = 0.18 * TICK
             self.place(x + max(-step, min(step, self.destination - x)))
         if now >= self.next_image:
-            self.pet.see(now, self.cameras.ball_bearing())
+            self.observed_at = now
+            self.bearing = self.cameras.ball_bearing()
+            self.pet.see(now, self.bearing)
             self.next_image = now + (0.20 if self.pet.energy else 0.5)
         return self.pet.choose(now)

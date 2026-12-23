@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groenie · C10 Lab</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#14382e;--muted:#526c60;--line:#d6e0d9;--paper:#fbfcf8;--lime:#caf33d;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+body{margin:0 auto;padding:0 24px 32px;max-width:1228px;background:#eff2ec;color:var(--ink);font:15px Arial,sans-serif}
+header,.row,.toolbar,.stats,.labels,.transport,.actions{display:flex;align-items:center;gap:12px}
+header,.row,.labels{justify-content:space-between}
+header{height:78px}
+h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-1.3px}
+h2{font-size:18px;letter-spacing:-.55px}
+code,.label,label,output,.stats,.pill,time,#endpoint,#error{font:12px var(--mono);letter-spacing:.01em}
+.label,label,time{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:20px;padding:7px 10px;background:#e2e8df}
+.pill:before{content:'';height:7px;width:7px;border-radius:50%;background:#c57f39}
+.pill.live:before{background:#1d905d}
+button,select,a,input{font:inherit;color:inherit}
+button,select,a.button{background:var(--paper);border:1px solid #ccd8cf;border-radius:8px;font-size:14px;padding:10px 13px;cursor:pointer;text-decoration:none}
+button:hover,a.button:hover,select:hover{background:#e8f0e2}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+.primary{color:var(--lime);background:var(--ink);border-color:var(--ink);min-width:142px}
+.primary:hover{background:#215342}
+[hidden]{display:none!important}
+.toolbar{padding:14px 18px;align-items:flex-end;gap:14px;margin-bottom:14px}
+label{display:grid;gap:6px;flex:1}
+label:first-child{flex:1.55}
+select{font:14px Arial,sans-serif;min-width:0;width:100%}
+#work{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:14px}
+section,.toolbar{background:var(--paper);border-radius:16px;border:1px solid var(--line);overflow:hidden}
+.stage{display:grid;grid-template-rows:1fr auto;background:#dfe6e2}
+.scene{position:relative;display:grid;align-items:center}
+#robot{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:grab}
+#robot:active{cursor:grabbing}
+.overlay{position:absolute;inset:18px 20px auto;pointer-events:none}
+.overlay .label{margin-top:5px}
+#view{position:absolute;bottom:15px;right:15px;background:#ffffffa8;padding:8px 11px;font-size:12px}
+.transport{padding:11px 16px;background:var(--paper);min-height:53px}
+#seek{accent-color:var(--ink);width:100%;min-width:36px}
+#progress{flex:1;height:5px;border-radius:12px;background:#e3eae2;overflow:hidden}
+#progress div{height:100%;background:#489666}
+.transport button{padding:6px 10px;font-size:13px}
+#timer{white-space:nowrap;margin-left:auto}
+aside{display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+aside section{padding:18px}
+.optics{display:grid;grid-template-columns:16fr 9fr;gap:15px;margin-top:12px}
+#eye,#depth{display:block;width:100%;border-radius:10px;aspect-ratio:16/9;background:#112f27}
+#depth{display:grid;aspect-ratio:1;grid-template-columns:repeat(8,1fr);gap:3px;padding:7px}
+#depth span{border-radius:3px}
+.labels{margin-top:8px}
+.stats{align-items:flex-start;justify-content:space-between;margin:16px 0}
+.stats div{display:grid;gap:6px}
+.stats b{font:500 19px var(--mono);letter-spacing:-.7px}
+#chart{display:block;width:100%;height:100px;margin:12px 0 7px}
+#chartBox{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+#loads{display:flex;gap:13px;flex-wrap:wrap}
+#loads span:first-child{color:#147860}
+#loads span:last-child{color:#975011}
+#history{margin-top:15px;padding:18px}
+#history .row{margin-bottom:13px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+td,th{border-top:1px solid var(--line);padding:11px 8px;text-align:right;font:12px var(--mono)}
+th{color:var(--muted)}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+td:nth-child(2){font:14px Arial,sans-serif}
+td button{padding:6px 10px;font-size:13px}
+td a{text-underline-offset:3px}
+td.warn{color:#975011}
+tr.active{background:#f1f8d7}
+#endpoint{border:0;background:transparent;min-width:0;width:198px;text-align:right}
+#endpoint:focus{outline:none}
+#error{color:#9e3b18;margin:12px 0}
+#error:empty{display:none}
+footer{padding:14px 4px;line-height:1.6}
+@media(max-width:980px){
+  body{padding-inline:13px}#work{grid-template-columns:1fr 1fr}
+  aside section{padding:13px}.stats b{font-size:15px}.stats{margin:8px 0;gap:6px}
+  .toolbar{gap:9px;padding:12px}.toolbar select,.toolbar button{font-size:13px;padding:9px}
+  #chart{height:64px}.label,label,.stats,output{font-size:11px}
+}
+@media(max-width:790px){
+  body{max-width:630px}header{height:63px}h1{font-size:22px}
+  .optics{gap:10px}#work{grid-template-columns:1fr}.toolbar{display:grid;grid-template-columns:1fr 1fr}
+  .toolbar label:first-child{grid-column:span 2}.toolbar button{min-width:0}
+  .actions{gap:5px}.actions .button{font-size:12px;padding:8px}.actions{flex-wrap:wrap}.actions #endpoint{display:none}.row{gap:8px}
+  .overlay{inset:12px 13px auto}.overlay h2{font-size:15px}
+  .stats{margin-block:14px;flex-wrap:wrap}#history{padding:13px}#chart{height:80px}
+  #loads{gap:6px}.label{letter-spacing:-.25px}.transport{padding:10px}
+  .brand code{display:none}
+  .toolbar label[hidden]+label{grid-column:span 2}
+  td,th{padding:9px 5px}
+  tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;padding:6px 0}
+  tr+tr{border-top:1px solid var(--line)}
+  thead{display:none}td{border:0;font-size:11px;text-align:left!important}
+  td:nth-child(2){grid-column:1/3;grid-row:1;font-weight:bold}
+  td:first-child{grid-column:3/5;grid-row:1;text-align:right!important}
+  td:nth-child(3){display:none}
+  td[data-speed]:after{content:attr(data-speed);display:block;font:11px var(--mono);color:var(--muted);margin-top:4px}
+  td:nth-child(4):before{content:'Delay'}
+  td:nth-child(5):before{content:'Forward'}
+  td:nth-child(6):before{content:'Lateral'}
+  td:nth-child(7):before{content:'Tilt'}
+  td:before{display:block;color:var(--muted);margin-bottom:3px}
+  td:nth-child(8){grid-column:1/3}td:last-child{text-align:right!important}
+
+}
+</style>
+<header>
+  <div class="row brand">
+    <svg viewBox="0 0 48 42" width="42" aria-label="Groenie">
+      <path d="M3 21 5 5Q6 1 11 4L20 10H29L38 4Q43 1 44 6L46 23Q47 39 29 39H20Q2 39 3 21" fill="#16362c"/>
+      <circle cx="16" cy="22" r="6" fill="none" stroke="#c8f437" stroke-width="3"/>
+      <path d="M12 11 43 20" stroke="#0c1a17" stroke-width="2.8"/>
+      <path d="M25 15Q32 13 40 16Q40 29 32 29Q25 28 25 15" fill="#0c1a17"/>
+      <path d="M29 19 35 25 M35 19 29 25" stroke="#fff5cc" stroke-linecap="round" stroke-width="2"/>
+      <path d="M20 30 Q22 33 24 30 Q26 33 28 30" stroke="#fff5cc" fill="none" stroke-width="2"/>
+    </svg>
+    <h1>Groenie Lab</h1><code>C10 / MuJoCo</code>
+  </div>
+  <div class="row"><span id="status" class="pill">Connecting</span><button id="live" hidden>Back to live</button></div>
+</header>
+<main>
+  <div class="toolbar">
+    <label>Experiment<select id="mode">
+      <option value="observe">Track the ball</option>
+      <option value="gait">Groenie · Fitted gait</option>
+      <option value="velstand">Microduck · VelStand</option>
+      <option value="alpha_walking">Microduck · Alpha Walk</option>
+    </select></label>
+    <label>Forward command<select id="speed"><option value="0">0 m/s</option><option value="0.1" selected>0.1 m/s</option><option value="0.2">0.2 m/s</option></select></label>
+    <label>Drive delay<select id="delay"><option>16 ms</option><option selected>20 ms</option><option>24 ms</option></select></label>
+    <button id="ball">Move ball</button>
+    <button id="start" class="primary">Run &amp; record</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <div id="work">
+    <section class="stage">
+      <div class="scene">
+        <canvas id="robot" width="600" height="600" title="Drag to rotate. Scroll to zoom."></canvas>
+        <div class="overlay"><h2 id="phase">Starting</h2><div class="label" id="source"></div></div>
+        <button id="view">Front</button>
+      </div>
+      <div class="transport">
+        <button id="play" hidden>Pause</button>
+        <input id="seek" type="range" min="0" value="0" step="1" aria-label="Replay frame" hidden>
+        <div id="progress"><div></div></div>
+        <output id="timer">0.00 s</output>
+      </div>
+    </section>
+    <aside>
+      <section>
+        <div class="row"><h2>Perception</h2><span id="near" class="label"></span></div>
+        <div class="optics">
+          <div><img id="eye" alt="Simulated head camera"><div class="labels label"><span>Eye camera</span><span>640 × 360</span></div></div>
+          <div><div id="depth" aria-label="Depth sensor in metres"></div><div class="labels label"><span>ToF</span><span>8 × 8</span></div></div>
+        </div>
+      </section>
+      <section id="chartBox">
+        <div class="row"><h2>Motion</h2><span class="label" id="power"></span></div>
+        <div class="stats">
+          <div>Forward<b id="forward">—</b></div><div>Lateral<b id="left">—</b></div>
+          <div>Heading<b id="heading">—</b></div><div>Tilt<b id="tilt">—</b></div>
+        </div>
+        <div class="row"><span class="label">Foot loads</span><output id="loads"><span></span><span></span></output></div>
+        <canvas id="chart" aria-label="Foot loads over the past six seconds"></canvas>
+        <div class="labels label"><span>−6 s</span><span id="limits"></span><span>Now</span></div>
+      </section>
+    </aside>
+  </div>
+  <section id="history">
+    <div class="row"><h2>Recordings</h2>
+      <div class="actions">
+        <input id="endpoint" aria-label="Foxglove WebSocket URL" readonly>
+        <a class="button" download href="/layout.json">Layout</a>
+        <a id="open" class="button">Open Foxglove ↗</a>
+      </div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>UTC</th><th>Controller</th><th>Command</th><th>Delay</th><th>Forward</th><th>Lateral</th><th>Peak tilt</th><th>End state</th><th>Replay</th><th>File</th></tr></thead>
+      <tbody id="runs"></tbody>
+    </table></div>
+    <footer class="label">C10 simulation only. The 3D view follows the robot. Recordings include pose, camera, range, IMUs, foot loads and servo telemetry. Neural trials also include the raw observations and actions.</footer>
+  </section>
+</main>
+<script type="module">
+import {showRobot} from '/viewer.js'
+const $=id=>document.getElementById(id)
+const names={observe:'Ball tracking',gait:'Fitted gait',velstand:'VelStand',alpha_walking:'Alpha Walk'}
+const cells=Array.from({length:64},()=>$('depth').appendChild(document.createElement('span')))
+const net=mode=>['alpha_walking','velstand'].includes(mode)
+const fmt=(n,d=2)=>Math.abs(n)<.5*10**(-d)?(0).toFixed(d):n.toFixed(d)
+const msg=text=>$('error').textContent=text
+let current,latest,images,frames=null,samples=[],playing=false,offset=0,startTime=0,frameIndex=0,active='',loading=false
+let online=false, pending=false, front=false, lastSeries, lastEnd
+const buffer=await (await fetch('/mesh')).arrayBuffer()
+try{
+ const camera=await showRobot($('robot'),()=>{},()=>msg('WebGL unavailable. Eye and telemetry remain live.'),{
+   mesh:buffer,showcase:false,frame:()=>current?[current,current,0]:null
+ })
+ $('view').onclick=()=>{front=!front;camera(front?'front':'portrait');$('view').textContent=front?'3/4 view':'Front'}
+}catch{msg('WebGL 2 unavailable. Use the eye camera or Foxglove.')}
+function controls(){
+ const recording=latest && latest.id!=='live' && !latest.state.result
+ const busy=recording||pending
+ $('start').textContent=recording?'Stop recording':'Run & record'
+ $('start').disabled=!online||pending||!!frames||loading
+ $('mode').disabled=$('delay').disabled=!!busy
+ $('speed').disabled=!net($('mode').value)||!!busy
+ $('speed').parentElement.hidden=!net($('mode').value)
+ $('ball').disabled=!online||!!frames||!!busy||latest?.id!=='live'
+ $('live').hidden=!frames
+ $('play').hidden=$('seek').hidden=!frames
+ $('progress').hidden=!!frames
+ $('status').className='pill'+(online&&!frames?' live':'')
+ $('status').textContent=frames?'Replay':!online?'Offline':recording?'Recording':'Live'
+}
+$('mode').onchange=controls
+$('endpoint').onclick=()=>{ $('endpoint').select() }
+async function control(action,values={}){
+ pending=true;controls();msg('')
+ try {
+  const res=await fetch('/control/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)})
+  if(!res.ok)throw Error((await res.json()).error)
+ }catch(e){msg(e.message)}
+ finally{pending=false;controls()}
+}
+$('start').onclick=()=>latest?.id!=='live'&&!latest?.state.result?control('stop'):
+ control('run',{mode:$('mode').value,speed:+$('speed').value,delay:parseInt($('delay').value)})
+$('ball').onclick=()=>control('ball')
+function chart(){
+ const c=$('chart'),w=c.clientWidth,h=c.clientHeight,scale=window.devicePixelRatio||1
+ if(c.width!==Math.round(w*scale)||c.height!==Math.round(h*scale)){c.width=Math.round(w*scale);c.height=Math.round(h*scale)}
+ const ctx=c.getContext('2d')
+ ctx.setTransform(scale,0,0,scale,0,0)
+ ctx.clearRect(0,0,w,h)
+ for(let i=0;i<5;i++){ctx.fillStyle='#dbe4dc';ctx.fillRect(0,Math.floor((h-1)*i/4),w,1)}
+ if(!samples.length)return
+ const max=Math.max(12,...samples.map(s=>Math.max(s.left_N,s.right_N)))
+ for(const [key,color] of [['left_N','#117960'],['right_N','#e38235']]){
+  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=1.8
+  for(const s of samples)ctx.lineTo(w*(1-(current.t-s.time_s)/6),h-2-(h-5)*s[key]/max)
+  ctx.stroke()
+ }
+}
+function draw(f,eye){
+ const s=f.state
+ current=f
+ $('phase').textContent=s.result||s.phase
+ $('source').textContent=names[s.mode]+' · '+s.delay_ms+' ms'
+ $('timer').textContent=fmt(f.t)+' s'+(s.duration_s?' / '+fmt(s.duration_s,1)+' s':'')
+ $('progress').firstElementChild.style.width=(s.duration_s?Math.min(100,f.t/s.duration_s*100):0)+'%'
+ if(eye)$('eye').src='data:image/jpeg;base64,'+eye
+ let near=Infinity
+ f.ranges.forEach((v,i)=>{
+   cells[i].style.background=v<0?'#284239':v<.3?'#fb7843':v<.7?'#bbeb42':'#448265'
+   cells[i].title=v<0?'No return':fmt(v,3)+' m'
+   if(v>0)near=Math.min(near,v)
+ })
+ $('near').textContent=near===Infinity?'No return':'Nearest '+fmt(near,2)+' m'
+ $('power').textContent='Bus '+fmt(s.bus_V)+' V'
+ $('forward').textContent=fmt(s.forward_m,3)+' m'
+ $('left').textContent=fmt(s.left_m,3)+' m'
+ $('heading').textContent=fmt(s.heading_deg,1)+'°'
+ $('tilt').textContent=fmt(s.tilt_deg,1)+'°'
+ $('limits').textContent=s.limit_ticks+' ticks at joint limits'
+ $('loads').children[0].textContent='L '+fmt(s.left_N,1)+' N'
+ $('loads').children[1].textContent='R '+fmt(s.right_N,1)+' N'
+ chart()
+}
+function liveView(f){
+ if(lastSeries!==f.id||current?.t>f.t){samples=[];lastSeries=f.id}
+ samples.push(f.state)
+ while(samples.length>1&&f.t-samples[0].time_s>6)samples.shift()
+ draw(f,f.eye)
+}
+const source=new EventSource('/feed')
+source.onerror=()=>{online=false;controls()}
+source.onmessage=({data})=>{
+ const f=JSON.parse(data)
+ if(f.eye)images=f.eye
+ latest=f;online=true
+ if(!frames)liveView(f)
+ if(f.state.result&&lastEnd!==f.id){lastEnd=f.id;refreshHistory()}
+ controls()
+}
+function seek(i){
+ frameIndex=i
+ const f=frames[i]
+ $('seek').value=i
+ samples=frames.slice(Math.max(0,i-150),i+1).map(obj=>obj.state)
+ draw(f,f.photo)
+}
+function play(on){
+ playing=on
+ $('play').textContent=on?'Pause':'Play'
+ if(on){
+  if(frameIndex===frames.length-1)seek(0)
+  startTime=performance.now();offset=frames[frameIndex].t
+ }
+}
+function step(now){
+ if(playing&&frames){
+  let i=frameIndex
+  while(i+1<frames.length&&frames[i+1].t<=offset+(now-startTime)/1000)i++
+  if(i!==frameIndex)seek(i)
+  if(i===frames.length-1)play(false)
+ }
+ requestAnimationFrame(step)
+}
+requestAnimationFrame(step)
+$('seek').oninput=()=>{play(false);seek(+$('seek').value)}
+$('play').onclick=()=>play(!playing)
+$('live').onclick=()=>{
+ play(false);frames=null;active='';lastSeries=null;history.replaceState(null,'',location.pathname)
+ if(latest)liveView({...latest,eye:images})
+ controls();highlight()
+}
+function highlight(){
+ for(const row of $('runs').rows)row.classList.toggle('active',row.dataset.id===active)
+}
+async function replay(id){
+ if(loading)return
+ loading=true;msg('');controls()
+ try{
+  const res=await fetch('/replay/'+id)
+  if(!res.ok)throw Error('Recording unavailable')
+  const rows=await res.json()
+  let eye
+  for(const f of rows){if(f.eye)eye=f.eye;f.photo=eye}
+  frames=rows;active=id;highlight();history.replaceState(null,'','#'+id)
+  $('seek').max=frames.length-1
+  seek(0);play(true)
+  $('work').scrollIntoView({block:'nearest'})
+ }catch(e){msg(e.message)}
+ finally{loading=false;controls()}
+}
+async function refreshHistory(){
+ try{
+  const data=await (await fetch('/history')).json()
+  const endpoint='ws://'+location.hostname+':'+data.port
+  $('endpoint').value=endpoint
+  $('open').href='foxglove://open?ds=foxglove-websocket&ds.url='+encodeURIComponent(endpoint)
+  $('runs').replaceChildren()
+  for(const s of data.runs){
+   const row=$('runs').insertRow(),id=s.id
+   row.dataset.id=id
+   const utc=id.slice(4,6)+'/'+id.slice(6,8)+' '+id.slice(9,11)+':'+id.slice(11,13)+':'+id.slice(13,15)
+   for(const v of [utc,names[s.mode],net(s.mode)?fmt(s.request_m_s,1)+' m/s':'—',s.delay_ms+' ms',fmt(s.forward_m,3)+' m',fmt(s.left_m,3)+' m',fmt(s.peak_deg,1)+'°',s.result]) row.insertCell().textContent=v
+   if(net(s.mode))row.cells[1].dataset.speed=fmt(s.request_m_s,1)+' m/s'
+   if(!['Settled','Complete'].includes(s.result))row.lastElementChild.className='warn'
+   const button=row.insertCell().appendChild(document.createElement('button'))
+   button.textContent='▷ Play';button.onclick=()=>replay(id)
+   const a=row.insertCell().appendChild(document.createElement('a'))
+   a.href='/runs/'+id+'.mcap';a.textContent='MCAP';a.download=''
+  }
+  highlight()
+ }catch(e){msg('Recordings unavailable')}
+}
+controls();refreshHistory()
+const requested=location.hash.slice(1)
+if(/^[0-9]{8}T[0-9]{12}Z$/.test(requested))replay(requested)
+</script>
+</html>

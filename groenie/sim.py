@@ -17,9 +17,9 @@ _WORLD = np.array([1, 1, 0, 0, 0, 0], np.uint8)
 
 
 class Simulation:
-    def __init__(self, *, visual=True, drive=DEFAULT_DRIVE):
+    def __init__(self, *, visual=True, drive=DEFAULT_DRIVE, calibration=True):
         self.controller = Controller()
-        self.model = model = build_model(visual=visual)
+        self.model = model = build_model(visual=visual, calibration=calibration)
         self.data = mj.MjData(model)
         self.substeps = round(TICK / model.opt.timestep)
         if not np.isclose(self.substeps * model.opt.timestep, TICK):
@@ -81,17 +81,28 @@ class Simulation:
                 load_delta=self.data.sensor("left_load").data[0]
                 - self.data.sensor("right_load").data[0],
             )
-            self._write()
-            if self.push_ticks:
-                self.data.body("head").xfrc_applied[0] = self.push_direction * 1.65
-                self.push_ticks -= 1
-            if self.motors is not None:
-                for _ in range(self.substeps):
-                    self.motors.apply(self.model, self.data, self.controller.target)
-                    mj.mj_step(self.model, self.data)
-            else:
-                mj.mj_step(self.model, self.data, nstep=self.substeps)
-            self.data.body("head").xfrc_applied[0] = 0
+            self._step()
+
+    def step_targets(self, targets):
+        """Apply one 100 Hz policy action in firmware order. Reset before returning to idle."""
+        targets = np.asarray(targets)
+        if targets.shape != self.controller.target.shape or not np.isfinite(targets).all():
+            raise ValueError("Expected one finite angle per servo")
+        self.controller.target[:] = targets
+        self._step()
+
+    def _step(self):
+        self._write()
+        if self.push_ticks:
+            self.data.body("head").xfrc_applied[0] = self.push_direction * 1.65
+            self.push_ticks -= 1
+        if self.motors is not None:
+            for _ in range(self.substeps):
+                self.motors.apply(self.model, self.data, self.controller.target)
+                mj.mj_step(self.model, self.data)
+        else:
+            mj.mj_step(self.model, self.data, nstep=self.substeps)
+        self.data.body("head").xfrc_applied[0] = 0
 
     def tof(self):
         """Ideal range in metres to the environment. -1 means no return within 4 m."""

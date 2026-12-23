@@ -62,8 +62,13 @@ def body_for(node, parents, center):
     return "trunk"
 
 
-def build_model(*, visual=True):
+def build_model(*, visual=True, calibration=True):
     spec = mj.MjSpec.from_file(str(PHYSICS))
+    if not calibration:
+        # Clear the optical test targets from the walking lane, including their collisions.
+        for geom in list(spec.worldbody.geoms):
+            if geom.group == 1:
+                spec.delete(geom)
     base = spec.compile()
     if not visual:
         return base

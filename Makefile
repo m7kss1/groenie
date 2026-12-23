@@ -1,9 +1,14 @@
 .DEFAULT_GOAL := help
 RUN = uv run --locked python -m groenie
 PORT ?= 8765
+CYCLES ?= 20
+WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
+	@echo "make walk     — Test the fitted gait and write a trace in build/walk"
+	@echo "make walk-clip — Render the walking trial at real-time speed"
+	@echo "make walk-fit — Run the optional CPU gait search"
 	@echo "make site     — Build the static 3D demo and assembly downloads in build/pages"
 	@echo "make site-check — Exercise the Pages build in Chromium"
 	@echo "make head     — Bundle the first C09 head assembly in build/Groenie-C09-Head-NL.zip"
@@ -69,3 +74,14 @@ site: firmware
 
 site-check: site
 	uv run --no-project --python 3.12 --with playwright==1.66.1 python tools/check_site.py
+
+
+.PHONY: walk walk-clip walk-fit
+walk: firmware
+	uv run --locked python -m tools.walk --cycles $(CYCLES)
+
+walk-clip: firmware
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.walk --cycles $(CYCLES) --record
+
+walk-fit: firmware
+	OPENBLAS_NUM_THREADS=1 uv run --locked python -m groenie.fit_walk --workers $(WORKERS)

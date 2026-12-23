@@ -10,7 +10,7 @@ Groenie is a robot cat for [GroeneAI](https://github.com/groeneai), the coding a
 
 [![Groenie C09 in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
-**Prototype status.** Groenie stands, shifts its weight, reacts to a push and finds the orange ball in simulation. The web preview replays recorded MuJoCo poses. The local studio runs physics. Walking is unimplemented and no training is required. The C09 prints are for mechanical fit checks. The structural frame, electronics mounts, wiring and power system still need physical testing.
+**Prototype status.** Groenie stands, shifts its weight, reacts to a push and finds the orange ball in simulation. The web preview replays recorded MuJoCo poses. The local studio runs physics. An [experimental gait](docs/walking.md) runs separately with `make walk`. The studio stays in standing mode. The C09 prints are for mechanical fit checks. The structural frame, electronics mounts, wiring and power system still need physical testing.
 
 ## Quick start
 

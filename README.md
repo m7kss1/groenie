@@ -2,6 +2,8 @@
 
 Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it walks around furniture and turns its head to track objects with its camera.
 
+[![Groenie in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
+
 ## Quick start
 
 These commands assume Ubuntu x86-64 with [uv](https://docs.astral.sh/uv/) installed.
@@ -27,9 +29,13 @@ Switch scenarios in the top bar or start one directly.
 | Occlusion | Finds the ball again after it passes behind a screen | `make office SCENARIO=recover` |
 | Pick blue | Keeps watching the blue cube as the ball passes | `make office SCENARIO=select` |
 
+[![Groenie tracking the blue cube while a ball crosses its view](docs/office.png)](docs/office.md)
+
 ## Other modes
 
 - `make lab` — [Walking lab on localhost:8766](http://127.0.0.1:8766/). Compare gaits and replay trials.
 - `make sim` — [Desk pet on localhost:8765](http://127.0.0.1:8765/). Offer a virtual hand or trigger task reactions.
+
+![Local MuJoCo studio](docs/studio.png)
 
 [3D preview](https://m7kss1.github.io/groenie/) · [Office guide](docs/office.md) · [Lab guide](docs/lab.md) · [Hardware](hardware/README.md)

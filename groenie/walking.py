@@ -39,7 +39,7 @@ class Gait:
     def load(cls, path=PROFILE):
         return cls(**json.loads(path.read_text()))
 
-    def targets(self, home, tick, duration):
+    def targets(self, home, tick, duration, *, travel=None):
         """Generate mirrored leg angles. The head and jaw keep their HOME targets."""
         q = home.copy()
         if tick <= 0 or tick >= duration:
@@ -50,7 +50,8 @@ class Gait:
         bank = amplitude * (self.bank_cos * cos(phase) + self.bank_sin * sin(phase))
         for i, side in ((0, 1), (5, -1)):
             swing = max(0, -side * sin(phase - self.lag)) ** 2
-            y = Y + amplitude * (self.offset_mm - side * self.travel_mm * cos(phase))
+            stride = self.travel_mm if travel is None else travel[i // 5]
+            y = Y + amplitude * (self.offset_mm - side * stride * cos(phase))
             z = Z - amplitude * (self.crouch_mm + self.lift_mm * swing) - side * 17.5 * sin(bank)
             bend = acos(hypot(z, y) / (2 * LINK)) - BEND
             angle = atan2(y, z) - ANGLE

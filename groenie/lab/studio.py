@@ -99,9 +99,20 @@ def application(lab, hub, hosts, web=WEB):
 
     async def report(request):
         path = lab.directory.parent / "benchmark.json"
+        validation = path.with_name("validation.json")
+        balance = {}
+        if validation.is_file():
+            for record in json.loads(validation.read_text()):
+                versions = balance.setdefault(record["test"], {})
+                score = versions.setdefault(record["version"], [0, 0])
+                score[0] += int(record["passed"])
+                score[1] += 1
         return JSONResponse(
-            {"gait": json.loads(path.read_text()) if path.exists() else [], "runs": lab.history()},
-            headers={"Cache-Control": "no-store"},
+            {
+                "gait": json.loads(path.read_text()) if path.exists() else [],
+                "balance": balance,
+                "runs": lab.history(),
+            }
         )
 
     async def recording(request):
@@ -165,7 +176,7 @@ async def serve(lab, args):
             "office" if args.scenario == "all" else args.scenario, delay=args.delay, live=True
         )
         for host in addresses:
-            print(f"Groenie v01 · Office · http://{host}:{args.port}/", flush=True)
+            print(f"Groenie · Office · http://{host}:{args.port}/", flush=True)
         async with asyncio.TaskGroup() as group:
             timer = group.create_task(episodes(lab))
             try:

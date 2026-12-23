@@ -41,7 +41,7 @@ def schema(value):
     return {"type": "string" if isinstance(value, str) else "number"}
 
 
-def transforms(sim, stamp, office=False):
+def transforms(sim, stamp, office=False, *, mobile=False):
     links = []
     for i in range(1, sim.model.nbody):
         x, y, z = sim.data.xpos[i]
@@ -56,10 +56,14 @@ def transforms(sim, stamp, office=False):
             )
         )
     if office:
-        tracking = sim.model.nmocap > 0
-        # Pull the camera back for the target sweep without changing the saved layout.
-        x, y, z = (0.34, -0.325, 0.367) if tracking else sim.data.body("trunk").xpos
-        angle = 0.41 if tracking else 0
+        # Frame the presentation area until the robot walks away, then
+        # smoothly follow the trunk. This affects the spectator camera only.
+        center = sim.data.body("trunk").xpos
+        wide = float(sim.model.nmocap > 0)
+        if mobile:
+            wide *= np.clip((0.83 - np.linalg.norm(center[:2])) / 0.36, 0.0, 1.0)
+        x, y, z = center + wide * (np.array([0.34, -0.36, 0.367]) - center)
+        angle = 0.41 * wide
         links.append(
             FrameTransform(
                 timestamp=stamp,
@@ -157,8 +161,8 @@ class Stream:
         if tick % 4 and not trial.result:
             return None
         stamp = Timestamp(*divmod(t, 1_000_000_000))
-        office = trial.patrol is not None or trial.tracker is not None
-        self.message("tf", transforms(sim, stamp, office), t)
+        office = trial.patrol is not None or trial.tracker is not None or trial.explorer is not None
+        self.message("tf", transforms(sim, stamp, office, mobile=trial.explorer is not None), t)
         if office and tick % 20 == 0:
             from .scene import scene, trail
 

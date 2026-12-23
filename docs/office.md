@@ -1,6 +1,6 @@
-# Groenie v01 office simulator
+# Groenie office simulator
 
-Groenie patrols an 8 × 6 m office or watches objects presented to its camera. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
+Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v04, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
 
 ![The robot centring the blue cube while an orange ball crosses its field of view](office.png)
 
@@ -18,7 +18,7 @@ Open [the lab](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch bui
 | --- | --- |
 | Share one simulation over Tailscale | `make office TAILNET=1` |
 | Start with a moving ball | `make office SCENARIO=track` |
-| Record all four experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
+| Record all eight experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
 | Film a run with a separate MuJoCo camera | `make office-clip SCENARIO=recover` |
 | Build only the web client | `make office-web` |
 
@@ -28,6 +28,10 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 
 | Button | CLI value | Duration | What to watch |
 | --- | --- | ---: | --- |
+| Explore | `explore` | 60 s | v04 estimates visited cells, surveys the room and chooses turns. |
+| Approach | `follow` | 60 s | v04 approaches a moving ball, stops, searches and resumes exploration. |
+| Balance | `v03` | 60 s | Test the trained feedback policy and ankle reflex. |
+| Stride | `v02` | 60 s | Test the variable stride, IMU feedback and head stabilisation. |
 | Patrol | `office` | 60 s | A slatted planter triggers braking. A trunk gyro ends the turn. Watch the feet approach chair casters. |
 | Follow ball | `track` | 14 s | The orange target changes height, distance and bearing. The robot aims its head from the image. |
 | Occlusion | `recover` | 14 s | A solid screen repeatedly hides the ball. The controller holds its last bearing for 350 ms, searches and reacquires it. |
@@ -35,7 +39,7 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 
 Press a scenario to restart it. Changing the delay resets the episode. **Record** starts a fresh, bounded trial. **Stop** saves a partial-length recording. Automatic repeats use memory only. During recording, scenario switches are blocked. Results lists the latest 30 files. Older files remain in `build/office/runs/`. Recording requires at least 1 GB of free storage.
 
-The three vision experiments keep Groenie standing. The objects follow scripted trajectories as if held up by a person. Image processing at 10 Hz measures the centroid of saturated pixels of the selected colour. Head yaw and pitch corrections use the measured joint angles, camera field of view and pixel error. The controller has no access to the object's simulated position. Similar colours, lighting changes and unfamiliar shapes remain untested. Coverage counts detections across all sampled images including occlusions. Error is measured only on frames with a detection. An error of −1 means no detection. The first lock counts as an acquisition.
+Follow ball, Occlusion and Pick blue keep Groenie standing. The objects follow scripted trajectories as if held up by a person. Image processing at 10 Hz measures the centroid of saturated pixels of the selected colour. Head yaw and pitch corrections use the measured joint angles, camera field of view and pixel error. The controller has no access to the object's simulated position. Similar colours, lighting changes and unfamiliar shapes remain untested. Coverage counts detections across all sampled images including occlusions. Error is measured only on frames with a detection. An error of −1 means no detection. The first lock counts as an acquisition.
 
 ## Motion and instrumentation
 
@@ -67,7 +71,7 @@ make office-browser
 * `make office-browser` uses headless Chromium and a separate loopback simulation with temporary recordings. It checks Studio panels, switching targets, recording and opening the replay.
 * `make office-record SCENARIO=all` creates self-contained MCAP files, JSON summaries and `build/office/office.glb`. The real-time server can stay online during these experiments.
 
-The tests cover deterministic simulated starts on a smooth floor. Cables, thresholds, moving people, real servo tolerances and recovery after a fall need separate experiments. All profiles here are simulation-only.
+Run `make balance-test` for uneven surfaces, voltage, head mass, friction and lateral pushes. Moving people, cable forces and real servo tolerances need separate experiments. All profiles here are simulation-only.
 
 ## Foxglove Studio
 

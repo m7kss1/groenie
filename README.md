@@ -1,6 +1,6 @@
-# Groenie v01
+# Groenie v04
 
-Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it walks around furniture and turns its head to track objects with its camera.
+Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it explores an office, approaches a moving ball and looks for it when it disappears.
 
 [![Groenie in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
@@ -11,25 +11,31 @@ These commands assume Ubuntu x86-64 with [uv](https://docs.astral.sh/uv/) instal
 ```bash
 sudo apt-get update
 sudo apt-get install -y git curl build-essential cmake libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglfw3
-git clone https://github.com/m7kss1/groenie.git
+git clone --branch feature/v04-autonomy https://github.com/m7kss1/groenie.git
 cd groenie
-make office
+make explore
 ```
 
 Open [Foxglove Studio on localhost:8768](http://127.0.0.1:8768/). The first build takes a few minutes.
 
-For Tailscale, run `make office TAILNET=1` and open the URL printed in the terminal.
+For Tailscale, run `make explore TAILNET=1` and open the URL printed in the terminal.
 
 Switch scenarios in the top bar or start one directly.
 
 | Scenario | What Groenie does | Command |
 | --- | --- | --- |
+| Explore | Walks around furniture and remembers visited areas | `make explore` |
+| Approach | Walks toward the ball, watches it and resumes exploring | `make explore SCENARIO=follow` |
+| Balance | Tests the learned v03 balance policy | `make office SCENARIO=v03` |
+| Stride | Tests v02 steering and camera stabilisation | `make office SCENARIO=v02` |
 | Patrol | Walks, brakes and turns around obstacles | `make office` |
 | Follow ball | Tracks a moving orange ball | `make office SCENARIO=track` |
 | Occlusion | Finds the ball again after it passes behind a screen | `make office SCENARIO=recover` |
 | Pick blue | Keeps watching the blue cube as the ball passes | `make office SCENARIO=select` |
 
 [![Groenie tracking the blue cube while a ball crosses its view](docs/office.png)](docs/office.md)
+
+[Run with NVIDIA Cosmos and Nemotron](docs/autonomy.md) · [Walking tests](docs/autonomy.md#walking-tests)
 
 ## Other modes
 

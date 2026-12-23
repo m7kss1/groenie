@@ -20,6 +20,8 @@ class Stimulus:
 
 
 def props(mode):
+    if mode == "follow":
+        return [Stimulus("orange_ball", "ff4408", (0.112,) * 3, (0, -0.78, 0.22))]
     if mode not in VISION:
         return []
     objects = [Stimulus("orange_ball", "ff4408", (0.112,) * 3, (0, -0.63, 0.24))]
@@ -48,7 +50,15 @@ def add_props(spec, mode):
 def move_props(sim, mode, t):
     # All stimuli are externally moved, as if presented by a person.
     pose = sim.data.mocap_pos
-    if mode == "recover":
+    if mode == "follow":
+        # A hand presents a ball, takes it away, then shows it again.
+        lift = min(1.0, max(0.0, min(t - 7, 10 - t))) + min(1.0, max(0.0, t - 15))
+        pose[0] = (
+            0.145 * sin(tau * t / 7.0),
+            -0.78 + 0.045 * sin(tau * t / 6),
+            0.215 + 0.55 * lift,
+        )
+    elif mode == "recover":
         pose[0] = (-0.36 * cos(tau * t / 10), -0.68, 0.235)
     elif mode == "select":
         pose[0] = (-0.29 * sin(tau * t / 4.5), -0.53, 0.165 + 0.035 * sin(tau * t / 3))

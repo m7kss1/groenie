@@ -7,7 +7,11 @@ WORKERS ?= 4
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
 	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
-	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all four"
+	@echo "make explore — Explore autonomously with v04, or use SCENARIO=follow"
+	@echo "make nvidia-setup nvidia — Install and run Cosmos and Nemotron locally"
+	@echo "make balance-train — Train a candidate residual policy in simulation"
+	@echo "make balance-test — Compare v01 through v03 under disturbances"
+	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all scenarios"
 	@echo "make office-test — Test patrol and tracking, then compare two walking profiles"
 	@echo "make office-browser — Check the full Studio in Chromium"
 	@echo "make office-clip — Render an office MP4 with MuJoCo"
@@ -154,7 +158,7 @@ lab-record: hardware-model lab-models
 	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
 
 lab-test: hardware-model
-	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py --junitxml=build/office/tests.xml
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py --junitxml=build/office/tests.xml
 
 .PHONY: office office-web office-record office-clip office-test office-browser office-benchmark
 SCENARIO ?= office
@@ -183,3 +187,24 @@ office-test: lab-test office-benchmark
 office-browser: office-web hardware-model
 	uv run --locked --extra lab --with playwright==1.66.1 python -m playwright install chromium --only-shell
 	uv run --locked --extra lab --with playwright==1.66.1 python -m tools.office_browser
+
+.PHONY: explore nvidia-setup nvidia nvidia-test balance-train balance-test
+explore: SCENARIO = explore
+explore: office
+
+nvidia-setup:
+	WORKERS=$(WORKERS) bash tools/nvidia_local.sh setup
+
+nvidia: SCENARIO = follow
+nvidia: office-web hardware-model
+	@test -f build/office/benchmark.json || $(LAB).benchmark
+	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
+
+nvidia-test: hardware-model
+	MUJOCO_GL=egl uv run --locked --extra lab python -m tools.nvidia_smoke
+
+balance-train: hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).learn --workers $(WORKERS)
+
+balance-test: hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).validate --workers $(WORKERS)

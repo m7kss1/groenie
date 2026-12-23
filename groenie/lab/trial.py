@@ -8,6 +8,7 @@ from ..c10 import PROFILE, bench_sim
 from ..desk import Desk
 from ..media import Cameras
 from ..walking import PERIOD, SETTLE, Gait
+from .explore import MOBILE, Explorer
 from .office import office_sim
 from .patrol import Patrol
 from .policy import WEIGHTS, Walker
@@ -16,7 +17,7 @@ from .vision import VISION, Tracker, move_props
 WALK = 20 * PERIOD
 END = SETTLE + WALK + 150
 MODES = ("observe", "gait", *WEIGHTS)
-SCENARIOS = ("office", *VISION)
+SCENARIOS = ("office", *VISION, *MOBILE)
 
 
 class Trial:
@@ -32,6 +33,8 @@ class Trial:
         self.mode = mode
         self.live = live
         self.duration = {"office": 6000, "observe": 0 if live else 1200}.get(mode, END)
+        if mode in MOBILE:
+            self.duration = 6000
         if mode in VISION:
             self.duration = 1400
         self.speed = speed if mode in WEIGHTS else 0
@@ -50,10 +53,17 @@ class Trial:
         self.start = s.data.qpos[:2].copy()
         self.walker = Walker(s, networks[mode]) if mode in WEIGHTS else None
         self.gait = Gait.load(PROFILE)
-        self.patrol = self.tracker = None
+        self.patrol = self.tracker = self.explorer = None
         if mode == "office":
             s.watch_contacts = True
             self.patrol = Patrol(self.gait, self.home)
+        elif mode in MOBILE:
+            s.watch_contacts = True
+            self.explorer = Explorer(
+                mode, self.home, self.gait, s.model.camera("head_camera").fovy[0]
+            )
+            if mode == "follow":
+                move_props(s, mode, 0)
         elif mode in VISION:
             self.tracker = Tracker(
                 self.home, mode == "select", s.model.camera("head_camera").fovy[0]
@@ -68,6 +78,8 @@ class Trial:
             s.autonomous = False
 
     def close(self):
+        if self.explorer:
+            self.explorer.close()
         self.eye.close()
 
     def step(self, on_inference):
@@ -96,6 +108,11 @@ class Trial:
                 s.step_targets(self.home)
             self.phase = "Ready"
             self.start = d.qpos[:2].copy()
+        elif self.explorer:
+            if self.mode == "follow":
+                move_props(s, self.mode, k / 100)
+            self.explorer.step(s, self.eye, self.duration - self.tick)
+            self.phase = self.explorer.phase
         elif self.patrol:
             s.step_targets(self.patrol.targets(s, self.duration - self.tick))
             self.phase = self.patrol.phase
@@ -133,6 +150,8 @@ class Trial:
                 self.result = "Settled" if self.quiet >= 15 else "Still moving"
 
     def focus(self):
+        if self.explorer and self.explorer.tracker:
+            return self.explorer.tracker.metrics()
         return (
             self.tracker.metrics()
             if self.tracker
@@ -151,6 +170,15 @@ class Trial:
         d = s.data
         x, y = d.qpos[:2] - self.start
         rot = d.body("trunk").xmat
+        if self.explorer:
+            details = {**self.explorer.state(), **self.focus()}
+        elif self.patrol or self.tracker:
+            details = {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
+        else:
+            details = {
+                "command_m_s": self.speed if SETTLE <= self.tick < SETTLE + WALK else 0,
+                "request_m_s": self.speed,
+            }
         return {
             "model": "v01",
             "mode": self.mode,
@@ -158,14 +186,7 @@ class Trial:
             "result": self.result,
             "time_s": self.tick / 100,
             "duration_s": self.duration / 100,
-            **(
-                {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
-                if self.patrol or self.tracker
-                else {
-                    "command_m_s": self.speed if SETTLE <= self.tick < SETTLE + WALK else 0,
-                    "request_m_s": self.speed,
-                }
-            ),
+            **details,
             "delay_ms": self.delay,
             "forward_m": round(float(-y), 5),
             "left_m": round(float(x), 5),

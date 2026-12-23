@@ -12,6 +12,7 @@ from pathlib import Path
 if sys.platform == "linux":
     os.environ.setdefault("MUJOCO_GL", "egl")
 
+from groenie import c10
 from groenie.firmware import TICK
 from groenie.servos import Drive
 from groenie.sim import Simulation
@@ -20,7 +21,8 @@ from groenie.walking import PROFILE, Gait, trial
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", type=Path, default=PROFILE)
+    parser.add_argument("--profile", type=Path)
+    parser.add_argument("--c10", action="store_true")
     parser.add_argument("--cycles", type=int, default=20)
     parser.add_argument("--voltage", type=float, default=5)
     parser.add_argument("--delay-ms", type=int, default=20)
@@ -28,14 +30,20 @@ def main():
     parser.add_argument("--record", action="store_true")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    gait = Gait.load(args.profile)
+    gait = Gait.load(args.profile or (c10.PROFILE if args.c10 else PROFILE))
     drive = Drive(voltage=args.voltage, delay_ms=args.delay_ms)
-    sim = Simulation(visual=args.record, drive=drive, calibration=False)
+    if args.c10:
+        sim = c10.bench_sim(args.voltage, args.delay_ms, args.record)
+        drive = sim.motors.config
+    else:
+        sim = Simulation(visual=args.record, drive=drive, calibration=False)
     with ExitStack() as stack:
         if args.record:
             from tools.walk_clip import film
 
-            capture = stack.enter_context(film(sim, args.out / "walk.mp4"))
+            capture = stack.enter_context(
+                film(sim, args.out / "walk.mp4", "C10" if args.c10 else "C09")
+            )
         stream = stack.enter_context((args.out / "trace.csv").open("w", newline=""))
         writer = csv.writer(stream)
         writer.writerow(

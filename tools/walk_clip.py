@@ -31,7 +31,7 @@ def ruler(scene, forward):
 
 
 @contextmanager
-def film(sim, output):
+def film(sim, output, revision="C09"):
     camera = mj.MjvCamera()
     camera.type = mj.mjtCamera.mjCAMERA_FREE
     camera.elevation = -12
@@ -62,7 +62,7 @@ def film(sim, output):
                 ruler(renderer.scene, progress)
                 frame = Image.fromarray(renderer.render())
                 draw = ImageDraw.Draw(frame)
-                draw.text((28, 24), "Groenie   /   C09", fill="#17362c", font=font)
+                draw.text((28, 24), f"Groenie   /   {revision}", fill="#17362c", font=font)
                 draw.text(
                     (SIZE[0] - 28, 24), "MuJoCo   /   1x", fill="#17362c", font=font, anchor="ra"
                 )

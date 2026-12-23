@@ -4,10 +4,12 @@ import argparse
 import json
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, astuple
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 
+from .c10 import bench_sim
 from .sim import Simulation
 from .walking import Gait, trial
 
@@ -45,10 +47,12 @@ def score(t, cycles):
     )
 
 
-def evaluate(row):
+def evaluate(row, c10):
     gait = Gait(*row)
-    result = trial(Simulation(visual=False, calibration=False), gait, 4)
-    return score(result, 4), result, row
+    cycles = 8 if c10 else 4
+    sim = bench_sim() if c10 else Simulation(visual=False, calibration=False)
+    result = trial(sim, gait, cycles)
+    return score(result, cycles), result, row
 
 
 def main():
@@ -57,19 +61,20 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--generations", type=int, default=24)
     parser.add_argument("--population", type=int, default=48)
+    parser.add_argument("--c10", action="store_true")
     args = parser.parse_args()
     if min(args.workers, args.generations) < 1 or args.population < 4:
         parser.error("Use at least one worker, one generation and four candidates")
     rng = np.random.default_rng(args.seed)
-    mean = np.array(astuple(Gait()))
-    std = SCALE.copy()
+    mean = np.array(astuple(Gait.load() if args.c10 else Gait()))
+    std = SCALE * (0.55 if args.c10 else 1.0)
     elite = []
     dest = Path("build/walk")
     dest.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(args.workers) as pool:
         for i in range(args.generations):
             rows = np.clip(rng.normal(mean, std, (args.population, len(mean))), *BOUNDS.T)
-            results = list(pool.map(evaluate, rows))
+            results = list(pool.map(partial(evaluate, c10=args.c10), rows))
             elite = sorted(results + elite[:2], key=lambda item: -item[0])[
                 : max(2, args.population // 6)
             ]
@@ -83,8 +88,18 @@ def main():
             )
     if best <= -1000:
         raise SystemExit("No viable gait found")
-    (dest / "candidate.json").write_text(json.dumps(asdict(Gait(*samples[0])), indent=2) + "\n")
-    print("Saved build/walk/candidate.json")
+    if args.c10:
+        # Select among the finalists on full 20-cycle starts and stops.
+        def validation(row):
+            return score(trial(bench_sim(), Gait(*row), 20), 20)
+
+        winner = max(samples, key=validation)
+        path = dest / "candidate-c10.json"
+    else:
+        winner = samples[0]
+        path = dest / "candidate.json"
+    path.write_text(json.dumps(asdict(Gait(*winner)), indent=2) + "\n")
+    print(f"Saved {path}")
 
 
 if __name__ == "__main__":

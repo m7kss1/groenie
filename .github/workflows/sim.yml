@@ -73,6 +73,16 @@ jobs:
           sed -n 's/^Clear /- Clear /p' "$RUNNER_TEMP/fit.log" >> "$GITHUB_STEP_SUMMARY"
         shell: bash
 
+      - name: Validate C10 hardware, gait and autonomous stop
+        run: make hardware-kit
+      - name: Save C10 fit kit and instrumented walk
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: groenie-c10
+          path: build/Groenie-C10.zip
+          retention-days: 14
+          if-no-files-found: error
+
   site:
     name: 3D preview and print kit
     runs-on: ubuntu-24.04

@@ -10,7 +10,19 @@ Groenie is a robot cat for [GroeneAI](https://github.com/groeneai), the coding a
 
 [![Groenie C09 in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
-**Prototype status.** Groenie stands, shifts its weight, reacts to a push and finds the orange ball in simulation. The web preview replays recorded MuJoCo poses. The local studio runs physics. An [experimental gait](docs/walking.md) runs separately with `make walk`. The studio stays in standing mode. The C09 prints are for mechanical fit checks. The structural frame, electronics mounts, wiring and power system still need physical testing.
+## C10 · Walking and bench hardware
+
+This branch adds a [35-piece fit prototype](model/C10/README.md), [bench electronics and firmware](hardware/README.md), and a separate MuJoCo walking experiment. The C10 simulation can approach an obstacle, brake, choose a side, turn and walk again using depth and gyro readings. These commands run locally without Nerve. The public web preview and interactive standing studio still use C09.
+
+| Command | Result |
+| --- | --- |
+| `make hardware-kit` | Checked prints, assembled GLB, MuJoCo models, BOM, wiring, firmware sources and measured walk in `build/Groenie-C10.zip` |
+| `make c10-clip` | Straight walk in `build/C10/film/walk.mp4` |
+| `make navigate-clip` | Obstacle trial in `build/C10/avoidance.mp4` |
+| `make navigate` | Same autonomous exercise without rendering |
+| `make hardware-fw` | OpenRB and XIAO binaries after the [Arduino setup](hardware/README.md#firmware-and-first-power) |
+
+The [C09 gait notes](docs/walking.md) explain the optimization and step counter. Walking is **simulation only**. The first hardware experiment uses one unloaded XL330 on a supported fixture. Print fit, cable routing, power, optical alignment and actuator behavior require physical validation. All [acceptance checks](hardware/acceptance.csv) are open.
 
 ## Quick start
 

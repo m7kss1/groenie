@@ -6,7 +6,7 @@ import mujoco as mj
 import numpy as np
 
 from .firmware import TICK, Command, Controller
-from .model import build_model
+from .model import PHYSICS, build_model
 from .servos import DEFAULT_DRIVE, Motors
 
 # Centers of 8x8 angular bins. Image right is -X, and row zero is at the top.
@@ -17,9 +17,9 @@ _WORLD = np.array([1, 1, 0, 0, 0, 0], np.uint8)
 
 
 class Simulation:
-    def __init__(self, *, visual=True, drive=DEFAULT_DRIVE, calibration=True):
+    def __init__(self, *, visual=True, drive=DEFAULT_DRIVE, calibration=True, physics=PHYSICS):
         self.controller = Controller()
-        self.model = model = build_model(visual=visual, calibration=calibration)
+        self.model = model = build_model(visual=visual, calibration=calibration, physics=physics)
         self.data = mj.MjData(model)
         self.substeps = round(TICK / model.opt.timestep)
         if not np.isclose(self.substeps * model.opt.timestep, TICK):

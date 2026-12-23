@@ -1,0 +1,21 @@
+net,from,to,detail
+DXL+,External regulated 5 V positive,F1 input,Bench supply limited to 1.0 A for a single unloaded axis
+DXL+,F1 output,Motor cutoff input,1.5 A DC inline fuse close to source
+DXL+,Motor cutoff output,OpenRB terminal positive,DC rated latching disconnect
+DXL0,External regulated 5 V return,OpenRB terminal negative,VIN DXL jumper
+TTL1,OpenRB DXL 1 pin 1,Single XL330 pin 1,GND
+TTL2,OpenRB DXL 1 pin 2,Single XL330 pin 2,VDD
+TTL3,OpenRB DXL 1 pin 3,Single XL330 pin 3,DATA half duplex
+ENABLE,OpenRB D2,Normally open button to OpenRB GND,Internal pullup
+HOST1,PC USB,OpenRB USB-C,Use data cable
+HOST2,PC USB,XIAO USB-C,Use data cable
+FACE3,XIAO 3V3,Pololu 3417 VIN,Leave VDD unconnected
+SDA,XIAO D4 GPIO5,Pololu SDA,Short leads
+SCL,XIAO D5 GPIO6,Pololu SCL,Short leads
+EYE_IN,XIAO D0 GPIO1,U1 pin 2,10k pulldown to face GND
+EYE_OUT,U1 pin 3,R1 then ring DIN,330 ohm next to first pixel
+FACE0,LED supply return,XIAO GND + Pololu GND + ring GND + U1 pins 1 5 7 9 12,Common reference
+LED5,External current limited 5 V 1 A positive,Ring 5 V + U1 pins 4 10 13 14,Separate positive from servo and USB
+BYPASS,U1 pin 14,U1 pin 7,100 nF ceramic at IC
+BUFFER,Ring 5 V,Ring GND,1000 uF 10 V electrolytic positive at 5 V
+NC,U1 pins 6 8 11 + ring DOUT + Pololu auxiliary lines,Open,Insulate individual unused outputs

@@ -6,6 +6,10 @@ WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
+	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in C10 MuJoCo"
+	@echo "make hardware-kit — Generate and check the C10 fit kit, assembly and digital twin"
+	@echo "make hardware-fw — Compile OpenRB and XIAO firmware without flashing"
+	@echo "make c10-clip — Render the tethered C10 prototype walking in MuJoCo"
 	@echo "make walk     — Test the fitted gait and write a trace in build/walk"
 	@echo "make walk-clip — Render the walking trial at real-time speed"
 	@echo "make walk-fit — Run the optional CPU gait search"
@@ -58,8 +62,8 @@ mass:
 
 test: firmware
 	ctest --test-dir build/firmware --output-on-failure
-	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09
-	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
 	uv run --locked python -m pytest -q
 
 clip: firmware
@@ -85,3 +89,33 @@ walk-clip: firmware
 
 walk-fit: firmware
 	OPENBLAS_NUM_THREADS=1 uv run --locked python -m groenie.fit_walk --workers $(WORKERS)
+
+.PHONY: hardware-model hardware-check hardware-fw hardware-kit c10-clip c10-fit
+C10 = uv run --locked --with manifold3d==4.0.0 python -m model.C10
+hardware-model: firmware
+	$(C10).build
+	$(C10).twin
+
+hardware-check: hardware-model
+	uv run --locked python -m pytest -q model/C10/course_checks.py
+	$(C10).check
+	uv run --locked python -m tools.walk --c10 --out build/C10/walk
+
+hardware-kit: hardware-check
+	uv run --locked python -m tools.hardware_kit
+
+hardware-fw:
+	bash hardware/build.sh
+
+c10-clip: hardware-model
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.walk --c10 --record --cycles $(CYCLES) --out build/C10/film
+
+c10-fit: hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked python -m groenie.fit_walk --c10 --workers $(WORKERS)
+
+.PHONY: navigate navigate-clip
+navigate: hardware-model
+	uv run --locked python -m groenie.navigation
+
+navigate-clip: hardware-model
+	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.avoidance

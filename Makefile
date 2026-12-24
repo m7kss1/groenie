@@ -250,7 +250,7 @@ rover-test: hardware-model
 	uv run --locked --extra lab python -m tools.neural_transitions --rover --workers $(WORKERS)
 
 rover-endurance: hardware-model
-	OPENBLAS_NUM_THREADS=1 GROENIE_PEOPLE=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY)
+	OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2 GROENIE_PEOPLE=0 GROENIE_NVIDIA=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY) --output build/office/endurance-$(DELAY).jsonl
 
 rover-train: hardware-model
 	WORKERS=$(WORKERS) bash tools/train_cpu.sh walking

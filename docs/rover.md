@@ -33,7 +33,9 @@ Follow the [Ubuntu prerequisites](../README.md#quick-start). Run `make isaac-set
 | `make rover-endurance` | A continuous 1,800 s trial with 100 Hz control, 10 Hz ToF and a 160×90 camera every 300 ms. Local perception, no human detector. Fails on contact, a fall, or less than 18 m of accumulated travel sampled at 1 Hz. |
 | `make fixture-test` | Runs the packet decoder, synthetic power checks and the learned controller for 650 ticks. |
 
-Inspect `/groenie/ppo`, `/groenie/neural`, `/groenie/objects`, `/groenie/map`, `/groenie/eye` and `/groenie/state` in Foxglove. The experiment channel records the weight fingerprints. The validation report is `build/office/v07.json`.
+Inspect `/groenie/ppo`, `/groenie/neural`, `/groenie/objects`, `/groenie/map`, `/groenie/eye` and `/groenie/state` in Foxglove. The experiment channel records the weight fingerprints. The validation report is `build/office/v07.json`. The endurance runner writes 30-second samples to `build/office/endurance-20.jsonl`. Use `DELAY=16` or `DELAY=24` for the other servo settings.
+
+The robot measures displacement while it turns. When repeated pivots accumulate more than 3.7 radians within 22 cm, the planner temporarily gives up the blocked route. It picks a consistent turn direction, checks the floor and corridor again and resumes frontier planning once it has moved clear. The `detours` counter in the state stream shows how often this happens.
 
 ### Development measurements
 

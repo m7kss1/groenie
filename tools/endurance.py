@@ -4,6 +4,7 @@ import argparse
 import json
 import time
 from collections import Counter
+from pathlib import Path
 
 import cv2
 import mujoco as mj
@@ -39,7 +40,12 @@ def main():
     parser.add_argument("--delay", type=int, default=20, choices=(16, 20, 24))
     parser.add_argument("--fast-camera", action="store_true")
     parser.add_argument("--home-at", type=int)
+    parser.add_argument("--output", type=Path, help="Save 30-second samples as JSON lines")
     args = parser.parse_args()
+    if args.seconds <= 0 or (args.home_at is not None and not 0 < args.home_at < args.seconds):
+        parser.error("Use a positive duration and request a return during the trial")
+    if args.output:
+        args.output.parent.mkdir(exist_ok=True, parents=True)
     t = Trial("rover", {}, delay=args.delay, live=True)
     if args.fast_camera:
         t.eye.close()
@@ -49,6 +55,7 @@ def main():
     path = 0.0
     phases = Counter()
     last = t.start
+    samples = []
     try:
         while t.tick < args.seconds * 100 and not t.result:
             if t.tick % 12000 in (1100, 2050):
@@ -63,20 +70,22 @@ def main():
                 path += np.linalg.norm(pos - last)
                 last = pos
             if t.result or t.tick % 3000 == 0 or t.tick == args.seconds * 100:
-                print(
-                    json.dumps(
-                        {
-                            **t.state(),
-                            "wall_s": round(time.monotonic() - before, 1),
-                            "path_m": round(path, 2),
-                            "phases": phases,
-                            "position": last.tolist(),
-                        }
-                    ),
-                    flush=True,
+                sample = json.dumps(
+                    {
+                        **t.state(),
+                        "wall_s": round(time.monotonic() - before, 1),
+                        "path_m": round(path, 2),
+                        "phases": phases,
+                        "position": t.sim.data.qpos[:2].tolist(),
+                        "camera_interval_ms": t.explorer.camera_interval * 10,
+                    }
                 )
+                print(sample, flush=True)
+                samples.append(sample)
     finally:
         t.close()
+        if args.output:
+            args.output.write_text("".join(row + "\n" for row in samples))
     if args.home_at:
         if t.result or t.phase != "Home" or np.linalg.norm(last - t.start) > 0.25 or path < 0.25:
             raise SystemExit(1)

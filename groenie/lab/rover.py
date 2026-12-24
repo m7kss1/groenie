@@ -72,11 +72,36 @@ class Rover(Explorer):
         self.last_floor = -1000
         self.orienting = False
         self.camera_interval = 10
+        self.anchor = np.zeros(2)
+        self.pivot_arc = self.last_heading = 0.0
+        self.escape = self.detours = 0
         self.greeting_until = 0
         self.gesture = ""
 
+    def progress(self):
+        # A pivot still moves the soles. Measure net displacement rather than
+        # summing individual steps when testing for an unproductive turn.
+        heading = self.motor.heading
+        if np.linalg.norm(self.grid.xy - self.anchor) > 0.22:
+            self.anchor = self.grid.xy.copy()
+            self.pivot_arc = 0.0
+            self.escape = 0
+        elif self.phase in ("Orient", "Turn", "Find path"):
+            self.pivot_arc += abs(heading - self.last_heading)
+        self.last_heading = heading
+        if self.pivot_arc > 3.7 and not self.escape:
+            self.escape = self.direction or self.choose() or 1
+            self.detours += 1
+            self.orienting = False
+
+    def choose(self):
+        return self.escape or super().choose()
+
     def go_home(self):
         self.returning = not self.returning
+        self.escape = 0
+        self.pivot_arc = 0.0
+        self.anchor = self.grid.xy.copy()
         self.direction = 0
         self.grid.plan((0, 0) if self.returning else None)
 
@@ -90,6 +115,7 @@ class Rover(Explorer):
         mem.rotation = frame(c.rotation, joints)
         mem.scan = self.scan
         g.observe((self.visits.x, self.visits.y), c.heading, mem.rotation, self.scan)
+        self.progress()
         if g.floor_clear and not g.danger and abs(joints[12]) < 0.3:
             self.last_floor = self.tick
         mem.context = f"{self.mood.name}. " + ", ".join(
@@ -189,6 +215,12 @@ class Rover(Explorer):
                 self.direction = self.choose() or 1
                 self.turn_goal = self.motor.heading + self.direction * 1.25
             return super().command()
+        # Stop chasing an unreachable frontier. Scan in a consistent direction
+        # until the floor and corridor are clear, then reacquire a route.
+        if self.escape:
+            if self.tick - self.last_floor > 20:
+                return "Check floor", 0.0, 0.0, 0.0, 0.24
+            return "Explore", 0.076, 0.0, 0.0, 0.18
         route = g.route()
         if self.returning or (self.route_kind == "Recall" and route is not None):
             if route is None:
@@ -237,7 +269,8 @@ class Rover(Explorer):
             "mood": self.mood.name,
             **self.mood.values(),
             "returning": self.returning,
-            "destination": self.route_kind,
+            "destination": "Detour" if self.escape else self.route_kind,
+            "detours": self.detours,
             "map_cells": len(self.grid.odds),
             "map_matches": self.grid.matches,
             "floor_seen": self.grid.floor_clear,

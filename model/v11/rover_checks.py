@@ -221,3 +221,31 @@ def test_rover_records_controller_map_and_visual_tracks(monkeypatch, tmp_path):
         assert "masks" in packets["/groenie/experiment"]["weights_sha256"]
     finally:
         lab.close()
+
+
+def test_route_detour_requires_turning_without_progress(monkeypatch):
+    from types import SimpleNamespace
+
+    from groenie.lab.rover import Rover
+
+    # A reversal must count towards the pivot arc. It is not net yaw.
+    rover = object.__new__(Rover)
+    rover.motor = SimpleNamespace(heading=0.0)
+    rover.grid = Grid()
+    rover.anchor = np.zeros(2)
+    rover.pivot_arc = rover.last_heading = 0.0
+    rover.escape = rover.detours = rover.direction = 0
+    rover.phase = "Orient"
+    rover.orienting = True
+    monkeypatch.setattr(rover, "choose", lambda: -1)
+    for yaw in (1.4, 0.0, 1.4):
+        rover.motor.heading = yaw
+        rover.progress()
+    assert rover.escape == -1 and rover.detours == 1 and not rover.orienting
+    rover.grid.xy[0] += 0.23
+    rover.progress()
+    assert rover.escape == 0 and rover.pivot_arc == 0
+    rover.phase = "Watch"
+    rover.motor.heading += 4.0
+    rover.progress()
+    assert rover.detours == 1 and rover.escape == 0

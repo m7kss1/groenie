@@ -58,12 +58,14 @@ class Grid:
         self.xy = np.zeros(2)
         self.correction = np.zeros(2)
         self.odds = Counter()
+        self.confirmed = {}
         self.visits = Counter()
         self.cliffs = set()
         self.objects = {}
         self.path = []
         self.destination = None
-        self.home = False
+        self.trail = [(0.0, 0.0)]
+        self.retracing = False
         self.danger = False
         self.scans = self.matches = 0
         self.anchor = np.zeros(2)
@@ -129,6 +131,14 @@ class Grid:
             self.odds[k] = max(-8, self.odds[k] - 1)
         for k in occupied:
             self.odds[k] = min(10, self.odds[k] + 3)
+            if self.odds[k] >= 9 and all(
+                (k[0] + i, k[1] + j) not in occupied for i, j in DIRECTIONS
+            ):
+                self.confirmed[k] = self.scans
+        # A desk leg can slip between rays. Clear readings on either side
+        # then erase its 8 cm cell before the hood passes it. Keep a short
+        # braking veto without leaving a permanent obstacle on the map.
+        self.confirmed = {k: seen for k, seen in self.confirmed.items() if self.scans - seen < 70}
         fwd = np.array([sin(heading), -cos(heading)])
         side = np.array([cos(heading), sin(heading)])
         for k in self.recent_obstacles():
@@ -136,6 +146,12 @@ class Grid:
             if 0.045 < offset @ fwd < 0.32 and abs(offset @ side) < 0.17:
                 self.obstructed = True
                 break
+        if not self.obstructed:
+            for k in self.confirmed:
+                offset = np.array(k) * STEP - self.xy
+                if self.odds[k] < 0 and 0.14 < offset @ fwd < 0.235 and abs(offset @ side) < 0.10:
+                    self.obstructed = True
+                    break
 
     def recent_obstacles(self):
         x, y = cell(self.xy)
@@ -219,9 +235,20 @@ class Grid:
     def unknown(self, x, y):
         return sum((x + i, y + j) not in self.odds for i, j in NEAR)
 
+    def remember(self):
+        if hypot(*(self.xy - self.trail[-1])) > 0.14:
+            self.trail.append(tuple(self.xy))
+
     def route(self):
         if not self.path:
             return None
+        if self.retracing:
+            # At crossings prefer the oldest nearby outbound step. A gap in
+            # the trail falls back to the grid. An unreachable goal stays blocked.
+            for i, point in enumerate(self.trail):
+                if hypot(*(self.xy - point)) < 0.4:
+                    x, y = self.trail[max(0, i - 1)] - self.xy
+                    return angle(atan2(x, -y) - self.yaw)
         look = self.path[min(4 if self.destination else 2, len(self.path) - 1)]
         x, y = np.array(look) * STEP - self.xy
         return angle(atan2(x, -y) - self.yaw)

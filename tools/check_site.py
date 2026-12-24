@@ -59,7 +59,16 @@ def verify(base):
             data = list(csv.DictReader(rows))
         roam = [r for r in data if not r["home_at_s"]]
         assert [int(r["seed"]) for r in roam] == list(range(100))
-        assert all(r["contact"] == r["fall"] == "False" for r in roam)
+        assert all(r["contact"] == r["fall"] == "False" for r in data)
+        assert all(r["outcome"] == "Complete" and float(r["time_s"]) == 60 for r in roam)
+        home = [r for r in data if r["home_at_s"]]
+        assert [int(r["home_at_s"]) for r in home] == [28] * 6 + [60] * 6
+        assert all(
+            r["outcome"] == "Home"
+            and float(r["outward_m"]) >= 0.40
+            and float(r["home_error_m"]) <= 0.25
+            for r in home
+        )
         distance = median(float(r["path_m"]) for r in roam)
         assert f"{distance:.2f} m" in page.locator("#route").inner_text()
         with page.expect_download() as download:

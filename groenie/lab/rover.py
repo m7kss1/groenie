@@ -63,6 +63,7 @@ class Rover(Explorer):
         super().__init__("neural", home, None, fovy, sim=sim)
         self.mode = mode
         self.motor = Locomotion(sim, terrain=True)
+        self.cruise_limit = self.motor.moving_speed_limit
         self.slow_bus = self.motor.terrain
         self.discovery = Memory(fovy, home[11])
         self.grid = Grid()
@@ -116,6 +117,9 @@ class Rover(Explorer):
 
     def go_home(self):
         self.returning = not self.returning
+        self.grid.retracing = self.returning
+        if self.slow_bus:
+            self.motor.moving_speed_limit = 0.065 if self.returning else self.cruise_limit
         self.escape = self.last_turn = 0
         self.pivot_arc = 0.0
         self.anchor = self.grid.xy.copy()
@@ -171,6 +175,8 @@ class Rover(Explorer):
                     target = cell(pos - 0.45 * delta / distance)
                     self.route_kind = "Recall"
             g.plan(target)
+        if not self.returning:
+            g.remember()
 
     def command(self):
         g = self.grid
@@ -272,14 +278,32 @@ class Rover(Explorer):
                 return gaze[0], 0.0, 0.0, *gaze[3:]
         if g.danger or g.obstructed:
             self.near = True
+        if self.returning and self.clear_scans >= 4 and not self.near:
+            # Stop the turn when we can see the way back. After repeated
+            # pivots, move clear before trying to line up with the trail again.
+            bearing = g.route()
+            if self.direction and bearing is not None and abs(bearing) < 0.75:
+                self.direction = 0
+                self.turns += 1
+                self.stop_until = self.tick + 45
+            if (
+                self.escape
+                and g.path
+                and not self.direction
+                and self.tick >= self.stop_until
+                and np.linalg.norm(g.xy) > 0.25
+                and self.tick - self.last_floor <= 20
+            ):
+                return "Explore", 0.064, 0.0, 0.0, 0.18
         if self.direction and self.phase != "Turn":
             self.last_turn = self.direction
             self.turn_origin = g.xy.copy()
-        # At grazing angles a few clear samples may be followed by the
-        # same wall again. Complete one full pivot after repeated false starts.
+        # The slow profile can chatter at grazing angles. Let it continue a
+        # pivot after repeated false starts. The standard profile can brake.
         if self.direction and self.clear_scans >= 4 and not self.returning:
             if (
-                len(self.early_stops) == self.early_stops.maxlen
+                self.slow_bus
+                and len(self.early_stops) == self.early_stops.maxlen
                 and self.tick - self.early_stops[0] < 2000
             ):
                 return super().command()

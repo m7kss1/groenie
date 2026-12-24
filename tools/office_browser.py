@@ -34,62 +34,85 @@ def check(url):
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url, wait_until="domcontentloaded")
-        studio = page.frame_locator("iframe")
-        expect(studio.get_by_text("Left foot (N)", exact=True).first).to_be_visible(timeout=30000)
-        expect(studio.get_by_text("/groenie/eye", exact=True).first).to_be_visible()
-        scenarios = [
-            ("v02", "Stride", "Walk"),
-            ("v03", "Balance", "Walk"),
-            ("discover", "Discover", "Explore"),
-            ("explore", "Explore", "Explore"),
-            ("follow", "Approach", "Approach"),
-        ]
-        if all(Path(f"build/isaac/{name}.npz").is_file() for name in ("velocity", "avoid")):
-            scenarios.append(("neural", "Autonomy", "Explore"))
-            scenarios.append(("rover", "Rover", "Watch"))
-        for mode, title, phase in scenarios:
-            button = page.get_by_role("button", name=title, exact=True)
+        config = page.request.get(url + "config").json()
+        expect(page.locator("#loading")).to_be_hidden(timeout=30000)
+        expect(page.locator("#connection")).to_have_text("Live")
+        page.wait_for_function("document.querySelector('#eye').naturalWidth === 640")
+        assert page.locator("#world").evaluate("(c) => c.width > 500 && !!c.getContext('webgl2')")
+        page.locator("#pause").click()
+        expect(page.locator("#connection")).to_have_text("Paused")
+        paused = page.request.get(url + "state").json()["time_s"]
+        page.wait_for_timeout(200)
+        assert page.request.get(url + "state").json()["time_s"] == paused
+        page.locator("#pause").click()
+        expect(page.locator("#connection")).to_have_text("Live")
+        page.locator("#room").click()
+        expect(page.locator("#room")).to_have_attribute("aria-pressed", "true")
+        page.locator("#follow").click()
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
+        page.set_viewport_size({"width": 1500, "height": 940})
+        for mode, spec in config["scenarios"].items():
+            button = page.locator(f'[data-mode="{mode}"]')
+            if spec["group"] != "Rover":
+                page.locator("#more").click()
+            if not spec["available"]:
+                expect(button).to_be_disabled()
+                if spec["group"] != "Rover":
+                    page.keyboard.press("Escape")
+                continue
             button.click()
-            expect(button).to_have_attribute("aria-pressed", "true")
-            expect(page.locator("#phase")).to_contain_text(phase, timeout=12000)
-            assert page.request.get(url + "state").json()["mode"] == mode
+            expect(button).to_have_attribute("aria-pressed", "true", timeout=10000)
+            assert page.request.get(url + "state").json()["scenario"] == mode
             if mode == "rover":
                 page.locator("#map").click()
                 expect(page.locator("#survey")).to_be_visible()
+                page.wait_for_function("document.querySelector('#floor').width > 320")
                 assert page.request.get(url + "map").json()["free"]
-                page.locator("#dismiss").click()
+                page.locator("#follow").click()
                 page.locator("#home").click()
                 expect(page.locator("#home")).to_have_text("Resume")
                 page.locator("#home").click()
+                expect(page.locator("#home")).to_have_text("Go home")
             if mode in ("discover", "neural", "rover"):
                 page.locator("#swatch").fill("#e62481")
-                page.get_by_role("button", name="Show object").click()
+                page.locator("#sample").click()
                 expect(page.locator("#sample")).to_have_text("Hide object")
                 state = page.request.get(url + "state").json()
                 assert state["presented"] and state["sample_color"] == "e62481"
                 page.locator("#sample").click()
                 expect(page.locator("#sample")).to_have_text("Show object")
-        for mode, title in [
-            ("track", "Follow ball"),
-            ("recover", "Occlusion"),
-            ("select", "Pick blue"),
-        ]:
-            button = page.get_by_role("button", name=title, exact=True)
-            button.click()
-            expect(button).to_have_attribute("aria-pressed", "true")
-            expect(page.locator("#phase")).to_contain_text("Tracking", timeout=12000)
-            assert page.request.get(url + "state").json()["mode"] == mode
+            if mode in ("memory", "return"):
+                expect(page.locator("#interact")).to_be_hidden()
+                expect(page.locator("#score")).not_to_be_empty()
+            if spec["group"] == "Vision":
+                expect(page.locator("#phase")).to_have_text("Tracking", timeout=12000)
         page.locator("#record").click()
-        expect(page.locator("#record")).to_contain_text("Stop")
-        page.wait_for_function("document.querySelector('#phase').innerText.includes('1 lock')")
+        expect(page.locator("#record")).to_have_text("Stop")
+        expect(page.locator("#delay")).to_be_disabled()
+        page.wait_for_timeout(450)
         page.locator("#record").click()
-        expect(page.locator("#record")).to_contain_text("Record")
+        expect(page.locator("#record")).to_have_text("Record")
+        expect(page.locator("#phase")).to_have_text("Stopped")
         page.locator("#review").click()
-        with page.expect_popup() as popup:
-            page.locator("#runs a").first.click()
-        replay = popup.value
-        expect(replay.get_by_text("/groenie/eye", exact=True).first).to_be_visible(timeout=30000)
-        assert "remote-file" in replay.url
+        mcap = page.locator('#runs a[href$=".mcap"]').first
+        response = page.request.get(url.rstrip("/") + mcap.get_attribute("href"))
+        assert response.body().startswith(b"\x89MCAP")
+        if config["studio"]:
+            with page.expect_popup() as popup:
+                page.locator("#runs a").first.click()
+            replay = popup.value
+            expect(replay.get_by_text("/groenie/eye", exact=True).first).to_be_visible(
+                timeout=30000
+            )
+            assert "remote-file" in replay.url
+            replay.close()
+            page.locator("#results [data-close]").click()
+            with page.expect_popup() as popup:
+                page.locator("#studio").click()
+            expect(popup.value.get_by_text("Left foot (N)", exact=True).first).to_be_visible(
+                timeout=30000
+            )
         assert not errors, errors
         browser.close()
 
@@ -105,7 +128,13 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         server = subprocess.Popen(
             [sys.executable, "-m", "tools.office_browser", directory, str(port)],
-            env={**os.environ, "MUJOCO_GL": "egl"},
+            env={
+                **os.environ,
+                "MUJOCO_GL": "egl",
+                "GROENIE_NVIDIA": "0",
+                "GROENIE_PEOPLE": "0",
+                "OPENBLAS_NUM_THREADS": "1",
+            },
         )
         try:
             for _ in range(120):
@@ -119,7 +148,7 @@ def main():
             else:
                 raise TimeoutError("Office server did not start")
             check(url)
-            print("Studio connected, switched targets, recorded and reopened MCAP.")
+            print("Verified the console, available scenarios and MCAP recording.")
         finally:
             server.terminate()
             server.wait(timeout=15)

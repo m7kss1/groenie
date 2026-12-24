@@ -81,9 +81,14 @@ def robot_glbs():
         frame = model.body(model.geom_bodyid[i]).name
         color = model.geom_rgba[i, :3]
         if model.geom_matid[i] == model.material("signal").id:
+            frame = "signal"
             color = model.material("signal").rgba[:3]
         parts[frame].append((xyz, normals, faces, color))
     return {name: glb(meshes) for name, meshes in parts.items()}
+
+
+def link_frame(name):
+    return "head" if name == "signal" else name
 
 
 def scene(stamp, mode, sample_color=SAMPLE_COLOR):
@@ -118,7 +123,7 @@ def scene(stamp, mode, sample_color=SAMPLE_COLOR):
             SceneEntity(
                 id=name,
                 timestamp=stamp,
-                frame_id=name,
+                frame_id=link_frame(name),
                 frame_locked=True,
                 models=[
                     ModelPrimitive(

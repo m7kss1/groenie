@@ -4,12 +4,23 @@ Groenie explores a small office, looks at nearby objects and tries to recognize 
 
 ## Try it
 
-Follow the [Ubuntu prerequisites](../README.md#quick-start). Run `make isaac-setup rover` and open [Studio](http://127.0.0.1:8768/). This downloads the pinned Isaac Lab actors once. Local vision uses the included ONNX network. For local Cosmos captions and Nemotron planning, follow the [NVIDIA setup](autonomy.md#nvidia-inference) and start `make nvidia`. Add `TAILNET=1` to the launch command to share the simulation.
+Run `make rover` with the [Ubuntu prerequisites](../README.md#quick-start) and open [the console](http://127.0.0.1:8768/). Downloaded assets stay under `build/`. The server binds to loopback unless you add `TAILNET=1`. All connected browsers control the same robot. For local Cosmos captions and Nemotron planning, follow the [NVIDIA setup](autonomy.md#nvidia-inference) and start `make nvidia`.
 
-- **Show object** presents a cylinder at the current gaze direction. Choose a colour first. Hide it, wait a few seconds and show it again. The controller receives pixels and range measurements. It never receives the button event or the object's simulation coordinates.
-- **Map** shows estimated position, the active route, occupied cells, drop hazards and remembered objects. **Go home** requests a return to the start. **Resume** releases that request. The map lives for one trial.
-- **Record** restarts the scenario and records one minute. Open **Results** for the MCAP replay and walking benchmark. Live mode runs continuously. The Studio server starts a new trial after a terminal outcome. The endurance runner stops on that outcome.
-- **Autonomy** keeps v06 available for comparison. Other scenarios and the public preview are independent.
+**Follow** tracks the body. Drag to orbit and scroll to zoom. **Room** shows the full office. **Map** shows what Groenie has estimated from its sensors. The map and visual memory reset with each run. The sidebar shows the head camera, current activity, foot loads and servo bus voltage.
+
+- **Free roam** runs continuously. **Show object** presents a cylinder in front of the camera. Choose a color, hide the sample and show it again. The controller receives pixels and range measurements. **Go home** requests a return to the start. **Resume** releases the request.
+- **Object memory** is a 30 s test. The cylinder appears at 5 s and 18 s, for 7 s each time. The evaluator requires three fresh detections on each appearance, the same track ID, at least three observations during the gap and no false detections in the gap.
+- **Round trip** runs for 150 s. The controller requests home at 60 cm of estimated displacement or at 75 s, whichever comes first. The evaluator requires at least 40 cm of actual outward displacement, a reported home arrival and a final distance within 25 cm of the start. Only the evaluator uses MuJoCo positions for scoring.
+- **More tests** includes [vision tests and earlier controllers](office.md#experiments).
+
+Both guided tests require a stable stop. A fall or collision ends the run. The final result stays visible until you select another run. **Pause** freezes the simulation clock for all viewers. **Record** starts a fresh, timed trial and **Stop** saves a partial recording. Open **Results** for MCAP downloads and benchmarks. For in-browser replay, install Foxglove with `make office-web` and restart the server.
+
+You can also run the same checks from the terminal. The commands save MCAP and JSON files under `build/office/runs/` and return a nonzero exit code for a failed guided test.
+
+```sh
+make rover-record SCENARIO=memory DELAY=20
+make rover-record SCENARIO=return DELAY=20
+```
 
 ## What runs where
 
@@ -27,6 +38,7 @@ Follow the [Ubuntu prerequisites](../README.md#quick-start). Run `make isaac-set
 
 | Command | What it checks |
 | --- | --- |
+| `make verify` | Controller, physics, telemetry and Chromium tests for installed scenarios. |
 | `make office-test` | Offline perception, occlusion, mapping, recovery, simulation and replay. No downloaded actors required. |
 | `make rover-test WORKERS=8` | After Isaac setup, checks five directions at three servo delays, simulated sensor frames, 77 walking courses and nine sequences of 48 changing commands. |
 | `make rover-demo` | Records two presentations of the same object. Set `GROENIE_NVIDIA=1` with running inference endpoints to include the planner. Output goes to `build/office/runs/`. |

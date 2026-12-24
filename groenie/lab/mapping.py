@@ -136,6 +136,25 @@ class Grid:
         blocked = {k for k, v in self.odds.items() if v >= 2} | self.cliffs
         unsafe = {(x + i, y + j) for x, y in blocked for i in (-1, 0, 1) for j in (-1, 0, 1)}
         free = {k for k, v in self.odds.items() if v < 0} - unsafe
+        # A visible straight corridor avoids oscillating between perpendicular
+        # grid edges on the way home. Sample both sides of each diagonal.
+        if target == (0, 0) and start != target:
+            steps = 2 * max(map(abs, start))
+            line = []
+            previous = start
+            for i in range(steps - 1, -1, -1):
+                pos = tuple(round(v * i / steps) for v in start)
+                if pos == previous:
+                    continue
+                x, y = pos
+                crossed = {pos, (previous[0], y), (x, previous[1])} - {start}
+                if not crossed.issubset(free):
+                    break
+                line.append(pos)
+                previous = pos
+            else:
+                self.path = line
+                return self.path
         queue = [(0, start)]
         parent = {start: None}
         cost = {start: 0}

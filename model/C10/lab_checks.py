@@ -160,6 +160,7 @@ def test_api_respects_host_mode_and_recording_boundary(tmp_path):
                 )
             ).status_code == 403
             assert (await client.post(url, json={"mode": "unknown"})).status_code == 400
+            assert (await client.post("/control/ball", json={})).status_code == 200
             assert (await client.post(url, json={"mode": "gait"})).status_code == 200
             assert (await client.post("/control/ball", json={})).status_code == 400
             for _ in range(25):
@@ -228,7 +229,12 @@ def test_studio_open_protocol_and_embedded_assets(tmp_path):
         lab.begin("office")
         lab.finish("Stopped")
         with TestClient(studio(lab, hub, ["testserver"], web)) as client:
-            assert "Follow ball" in client.get("/").text
+            assert "Rover scenarios" in client.get("/").text
+            config = client.get("/config").json()
+            assert config["scenarios"]["track"]["title"] == "Follow ball"
+            assert config["rig"]["signal"] == config["rig"]["head"]
+            assert client.get("/link/head.glb").content.startswith(b"glTF")
+            assert client.get("/link/missing.glb").status_code == 404
             assert client.get("/state").json()["model"] == "v01"
             assert (
                 client.get("/studio").json()["configById"]["3D!robot"]["followTf"] == "inspection"
@@ -264,6 +270,16 @@ def test_studio_open_protocol_and_embedded_assets(tmp_path):
             )
             assert client.post("/run", json={**body, "mode": "unknown"}).status_code == 400
             assert client.post("/run", json=body).json()["recording"]
+            pause = {**body, "action": "pause"}
+            assert client.post("/run", json={**pause, "sequence": 0}).status_code == 409
+            assert client.post("/run", json=pause).json()["paused"]
+            # Keep rendering on the same thread that owns the EGL context.
+            before = lab.trial.tick
+            client.portal.call(lab.advance)
+            assert lab.trial.tick == before
+            assert not client.post("/run", json={**pause, "action": "resume"}).json()["paused"]
+            client.portal.call(lab.advance)
+            assert lab.trial.tick == before + 1
             assert client.post("/run", json=body).status_code == 400
             assert not client.post("/run", json={**body, "action": "stop"}).json()["recording"]
             record = client.get("/report.json").json()["runs"][0]

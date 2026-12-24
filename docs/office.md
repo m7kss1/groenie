@@ -1,6 +1,6 @@
 # Groenie office simulator
 
-Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v06, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
+Start with [Rover v11](rover.md) in the 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v06, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
 
 ![The robot centring the blue cube while an orange ball crosses its field of view](office.png)
 
@@ -9,18 +9,18 @@ Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through 
 Use a Linux x86-64 machine with Git, curl, Bash, GNU Make, CMake, a C++ compiler, uv and EGL. Mesa software rendering works on a headless host. On Ubuntu the graphics packages are `libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri`.
 
 ```sh
-make office
+make rover
 ```
 
-Open [the lab](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch builds the robot, the web client and a six-run baseline. Allow several minutes, a few GB of temporary storage and an internet connection during setup. The browser build uses a temporary Node installation and keeps the compiled client under `build/office/studio/`. A different simulator host can reuse this directory.
+Open [the console](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch fetches the pinned [Three.js modules](../tools/console_assets.sh) and the Isaac Lab weights. The browser loads assets from the simulation host. The server sends link poses at 25 Hz and camera images at 5 Hz. The local renderer interpolates between poses. Foxglove consumes the same telemetry through a separate WebSocket.
 
 | Action | Command |
 | --- | --- |
-| Share one simulation over Tailscale | `make office TAILNET=1` |
+| Share one simulation over Tailscale | `make rover TAILNET=1` |
 | Start with a moving ball | `make office SCENARIO=track` |
 | Record all installed experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
 | Film a run with a separate MuJoCo camera | `make office-clip SCENARIO=recover` |
-| Build only the web client | `make office-web` |
+| Install the optional Foxglove client | `make office-web` |
 
 The server binds to loopback by default. Tailscale mode adds only the device's Tailnet IPv4 address. The terminal prints the URL. Anyone with access to that port can switch the shared run, start or stop recording and read the recordings. Restrict access to trusted peers with Tailnet rules. Keep this historical client off the public internet.
 
@@ -28,7 +28,10 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 
 | Button | CLI value | Duration | What to watch |
 | --- | --- | ---: | --- |
-| Autonomy | `neural` | Continuous live, 60 s recorded | Use `make nvidia` for v06 or `make isaac-setup neural` for walking and obstacle avoidance alone. |
+| Free roam | `rover` | Continuous live, 60 s recorded | Inspect the map, present objects or request home. |
+| Object memory | `memory` | 30 s | Check the tracking ID before and after a 6 s absence. |
+| Round trip | `return` | 150 s | Compare actual displacement and the final distance from the start. |
+| Autonomy | `neural` | Continuous live, 60 s recorded | Use `make nvidia SCENARIO=neural` for v06 or `make isaac-setup neural` for walking and obstacle avoidance alone. |
 | Discover | `discover` | 60 s | Start with `make nvidia SCENARIO=discover`. Show an object of your chosen colour and watch the robot select targets from visual memory. |
 | Explore | `explore` | 60 s | v04 estimates visited cells, surveys the room and chooses turns. |
 | Approach | `follow` | 60 s | v04 approaches a moving ball, stops, searches and resumes exploration. |
@@ -39,7 +42,7 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 | Occlusion | `recover` | 14 s | A solid screen repeatedly hides the ball. The controller holds its last bearing for 350 ms, searches and reacquires it. |
 | Pick blue | `select` | 14 s | The blue cube stays selected as an orange ball passes through the camera view. |
 
-Press a scenario to restart it. Changing the delay resets the episode. **Record** starts a fresh, bounded trial. **Stop** saves a partial-length recording. Automatic repeats use memory only. During recording, scenario switches are blocked. Results lists the latest 30 files. Older files remain in `build/office/runs/`. Recording requires at least 1 GB of free storage.
+Press a scenario to restart it. Changing the delay resets the episode. **Record** starts a fresh, bounded trial. **Stop** saves a partial-length recording. Free roam restarts after a terminal event. Guided tests and recordings hold their last frame. During recording, scenario switches are blocked. Results lists the latest 30 files. Older files remain in `build/office/runs/`. Recording requires at least 1 GB of free storage.
 
 Follow ball, Occlusion and Pick blue keep Groenie standing. The objects follow scripted trajectories as if held up by a person. Image processing at 10 Hz measures the centroid of saturated pixels of the selected colour. Head yaw and pitch corrections use the measured joint angles, camera field of view and pixel error. The controller has no access to the object's simulated position. Similar colours, lighting changes and unfamiliar shapes remain untested. Coverage counts detections across all sampled images including occlusions. Error is measured only on frames with a detection. An error of −1 means no detection. The first lock counts as an acquisition.
 
@@ -53,7 +56,7 @@ The v01 profile uses the XL330 simulation with delay, voltage and torque limits.
 | --- | ---: |
 | Physics and contact checks | 500 Hz |
 | Joint targets | 100 Hz |
-| `/groenie/state`, `/groenie/joints`, `/groenie/imu`, `/groenie/neural` (v06) | 50 Hz |
+| `/groenie/state`, `/groenie/joints`, `/groenie/imu`, `/groenie/neural` (v06 and Rover) | 50 Hz |
 | `/groenie/tf`, `/groenie/view` | 25 Hz |
 | `/groenie/eye`, `/groenie/tof`, `/groenie/depth`, `/groenie/focus`, `/groenie/path` | 5 Hz |
 | `/groenie/scene` | Once per run and on live subscription |
@@ -78,13 +81,17 @@ Run `make balance-test` for uneven surfaces, voltage, head mass, friction and la
 
 ## Foxglove Studio
 
+Run `make office-web` and restart Rover. The **Foxglove** link opens the full client in another tab. Recording and downloading MCAP files work without the client.
+
 The [build script](../tools/build_studio.sh) pins a [mirror of the open-source Foxglove Studio 1.86 code](https://github.com/min-zou/foxglove/tree/a65add813d0c1271a21a023a08fd66252dc9a054) and verifies the source archive, tooling and Git LFS objects. It ships the MPL-2.0 license, a source pointer and the adjusted default sidebar source alongside the client. This is the historical web app with local layouts and panels. Cloud accounts, hosted sharing and the commercial platform are outside this deployment.
 
-Open [Studio alone](http://127.0.0.1:8768/studio), [replay the latest patrol](http://127.0.0.1:8768/replay), download [the layout](http://127.0.0.1:8768/layout.json) or inspect [the JSON report](http://127.0.0.1:8768/report.json). The embedded browser connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. The separate lab's SDK endpoint stays on port 8767. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
+Open [Studio alone](http://127.0.0.1:8768/studio), [replay the latest patrol](http://127.0.0.1:8768/replay), download [the layout](http://127.0.0.1:8768/layout.json) or inspect [the JSON report](http://127.0.0.1:8768/report.json). The Foxglove client connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. The separate lab's SDK endpoint stays on port 8767. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
 
-For a persistent Tailnet service, first build the v01 model, browser and benchmark. The [example user unit](../integrations/groenie-office.service) assumes a checkout at `~/groenie` and uv under `~/.local/bin`.
+For a persistent Tailnet service, first prepare the robot, motion models and browser assets. The [example user unit](../integrations/groenie-office.service) assumes a checkout at `~/groenie` and uv under `~/.local/bin`.
 
 ```sh
+make hardware-model rover-models console-assets
+# Optional Foxglove client and baseline gait report
 make office-web office-benchmark
 UV_PROJECT_ENVIRONMENT=build/lab/venv uv sync --locked --extra lab
 mkdir -p ~/.config/systemd/user

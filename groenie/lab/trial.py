@@ -14,12 +14,13 @@ from .patrol import Patrol
 from .policy import WEIGHTS, Walker
 from .recovery import Recovery
 from .rover import Rover
+from .scenarios import CATALOG, GUIDED
 from .vision import SAMPLE_COLOR, VISION, Tracker, move_props
 
 WALK = 20 * PERIOD
 END = SETTLE + WALK + 150
 MODES = ("observe", "gait", *WEIGHTS)
-SCENARIOS = ("office", *VISION, *MOBILE)
+SCENARIOS = tuple(CATALOG)
 
 
 class CalibrationBall:
@@ -61,15 +62,19 @@ class Trial:
             raise ValueError("Invalid trial settings")
         if live and mode not in ("observe", *SCENARIOS):
             raise ValueError("Use ball tracking or an office episode for live mode")
+        self.scenario = mode
+        self.challenge = GUIDED[mode]() if mode in GUIDED else None
+        if self.challenge:
+            mode = "rover"
         self.mode = mode
         self.presented = False
         self.sample_color = SAMPLE_COLOR
         self.live = live
-        self.duration = {"office": 6000, "observe": 0 if live else 1200}.get(mode, END)
-        if mode in MOBILE:
-            self.duration = 0 if live and mode in ("neural", "rover") else 6000
-        if mode in VISION:
-            self.duration = 1400
+        self.duration = 1200 if mode == "observe" else END
+        if self.scenario in CATALOG:
+            self.duration = CATALOG[self.scenario].seconds * 100
+        if live and self.scenario in ("observe", "rover", "neural"):
+            self.duration = 0
         self.speed = speed if mode in WEIGHTS else 0
         self.delay = delay
         self.tick = self.quiet = self.limits = 0
@@ -145,11 +150,15 @@ class Trial:
             self.phase = "Ready"
             self.start = d.qpos[:2].copy()
         elif self.explorer:
+            if self.challenge:
+                self.challenge.before(self)
             if self.mode == "follow":
                 move_props(s, self.mode, k / 100)
             remaining = self.duration - self.tick if self.duration else None
             self.explorer.step(s, self.eye, remaining)
             self.phase = self.explorer.phase
+            if self.challenge:
+                self.challenge.after(self)
         elif self.patrol:
             s.step_targets(self.patrol.targets(s, self.duration - self.tick))
             self.phase = self.patrol.phase
@@ -179,14 +188,16 @@ class Trial:
         if self.recovery:
             self.result = "Office contact" if s.environment_contact else self.recovery.result
         elif self.tilt > 45 or d.qpos[2] < 0.075:
-            if self.mode == "rover" and self.live and not s.environment_contact:
+            if self.scenario == "rover" and self.live and not s.environment_contact:
                 self.recovery = Recovery()
             else:
                 self.result = "Balance limit"
         elif s.environment_contact:
             self.result = "Office contact"
         elif self.tick == self.duration:
-            if self.ball or self.tracker:
+            if self.challenge:
+                self.result = "Pass" if self.challenge.passed() and self.quiet >= 15 else "Fail"
+            elif self.ball or self.tracker:
                 self.result = "Complete"
             else:
                 self.result = "Settled" if self.quiet >= 15 else "Still moving"
@@ -228,6 +239,8 @@ class Trial:
         return {
             "model": "v01",
             "mode": self.mode,
+            "scenario": self.scenario,
+            **(self.challenge.state() if self.challenge else {}),
             "phase": self.phase,
             "result": self.result,
             "time_s": self.tick / 100,

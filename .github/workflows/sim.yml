@@ -37,6 +37,8 @@ jobs:
         run: make test
       - name: Check visual memory, exploration, balance, tracking, Foxglove and ONNX
         run: make office-test
+      - name: Check the Rover console, mobile layout and MCAP download in Chromium
+        run: make console-test
       - name: Verify the embedded build without the host adapter
         run: |
           cmake -S firmware -B build/core -DGROENIE_HOST=OFF

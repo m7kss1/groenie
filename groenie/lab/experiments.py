@@ -12,6 +12,7 @@ from .telemetry import Stream
 from .trial import Trial
 
 RUNS = ROOT / "build/lab/runs"
+RECORD_BYTES = 1_000_000_000
 
 
 class Lab:
@@ -21,16 +22,20 @@ class Lab:
         self.networks = networks if networks is not None else {k: session(k) for k in WEIGHTS}
         self.stream = Stream()
         self.writer = self.trial = self.view = None
+        self.paused = False
+        self.sequence = 0
 
     def begin(self, mode="observe", speed=0.1, delay=20, *, live=False):
         if self.writer:
             raise RuntimeError("Wait for the current trial or stop it first")
-        if not live and shutil.disk_usage(self.directory).free < 1_000_000_000:
+        if not live and shutil.disk_usage(self.directory).free < RECORD_BYTES:
             raise RuntimeError("Recording requires 1 GB of free disk space")
         trial = Trial(mode, self.networks, speed=speed, delay=delay, live=live)
         if self.trial:
             self.trial.close()
         self.trial = trial
+        self.sequence += 1
+        self.paused = False
         self.stream.start()
         self.run_id = "live" if live else datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         if not live:
@@ -40,7 +45,7 @@ class Lab:
 
     def advance(self):
         trial = self.trial
-        if trial.result:
+        if self.paused or trial.result:
             return
         trial.step(self.stream.policy)
         if trial.result:
@@ -52,6 +57,7 @@ class Lab:
 
     def finish(self, result):
         trial = self.trial
+        self.paused = False
         trial.result = result
         self.view = self.stream.publish(trial, self.run_id)
         if self.writer:

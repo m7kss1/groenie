@@ -6,7 +6,7 @@ The current default for `make nvidia` is [Rover v11](rover.md). Use `make nvidia
 
 ## Run locally
 
-Follow the [Ubuntu setup](../README.md#quick-start). Open [Studio](http://127.0.0.1:8768/) after starting one of these commands. Switch experiments from the top bar. **Record** saves the state, camera, contacts, joints and poses to MCAP. **Results** opens the replay.
+Follow the [Ubuntu setup](../README.md#quick-start). Open [the console](http://127.0.0.1:8768/) after starting one of these commands. Switch experiments from the top bar. **Record** saves the state, camera, contacts, joints and poses to MCAP. **Results** opens the replay.
 
 | Command | Experiment |
 | --- | --- |
@@ -20,7 +20,7 @@ The commands above need no model servers. Add `TAILNET=1` to share a simulation 
 
 ## Autonomy · v06
 
-**Autonomy** keeps exploring until the operator changes scenarios or a balance or contact limit ends the run. Studio starts another simulated run after a limit. **Record** starts a fresh 60 s trial with a stop at the end. Use **Show object** to offer the camera a new object.
+In **More tests**, **Autonomy** keeps exploring until the operator changes scenarios or a balance or contact limit ends the run. Studio starts another simulated run after a limit. **Record** starts a fresh 60 s trial with a stop at the end. Use **Show object** to offer the camera a new object.
 
 * `make isaac-setup` downloads two NVIDIA Isaac Lab 6.2 MicroDuck checkpoints. [The importer](../tools/isaac_models.py) checks their SHA-256 digests and extracts the inference tensors into `build/isaac`. It uses CPU PyTorch once. [The runtime](../groenie/lab/neural.py) checks the converted weights and runs the networks with NumPy. Missing or modified weights prevent the scenario from starting.
 * `make neural` uses both motion models without visual naming or target selection. For the full system use [NVIDIA inference](#nvidia-inference) below.
@@ -53,7 +53,7 @@ make nvidia
 make nvidia-test
 ```
 
-Setup downloads about 12 GB of model weights plus dependencies and builds llama.cpp. Allow 20 GB of storage and 24 GB of available RAM. Set `GROENIE_MODELS` to the same directory for setup and launch to override `build/nvidia`. The two servers bind to loopback. `make nvidia` starts Autonomy. Use `make nvidia SCENARIO=discover` for the earlier controller. Use `make nvidia SCENARIO=follow` for the moving ball or `make nvidia SCENARIO=explore` for the v04 explorer. Stop the previous office server first or select a different `OFFICE_PORT`.
+Setup downloads about 12 GB of model weights plus dependencies and builds llama.cpp. Allow 20 GB of storage and 24 GB of available RAM. Set `GROENIE_MODELS` to the same directory for setup and launch to override `build/nvidia`. The two servers bind to loopback. `make nvidia` starts Free roam on Rover v11. Use `make nvidia SCENARIO=discover` for the earlier controller. Use `make nvidia SCENARIO=follow` for the moving ball or `make nvidia SCENARIO=explore` for the v04 explorer. Stop the previous office server first or select a different `OFFICE_PORT`.
 
 * [Cosmos3-Edge](https://huggingface.co/nvidia/Cosmos3-Edge/tree/09e9b1216e26fbd0e7e3e8472b0b5e5953335c81) uses the Transformers reasoning tower in FP32 on CPU. In Discover it names crops from the head camera. The two v04 experiments still use three scene labels. The image generation components are unused.
 * [Nemotron 3.5 Bolt E2B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB/tree/2d9e14bfc11f514814d65fd3c1f7126ded6cc524) uses the same Q4_K_M weights as the Jetson example. In Discover it selects an action and a specific visual track from current observations and short-term memory. The navigation controller can slow down, stop or veto an approach.

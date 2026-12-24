@@ -24,6 +24,30 @@ from .trial import MODES
 HERE = Path(__file__).parent
 
 
+def live_feed(lab):
+    """Reuse the latest pose and JPEG. A slow reader drops frames, never physics ticks."""
+
+    async def frames():
+        prev = image = status = None
+        while True:
+            flags = (lab.sequence, lab.paused, bool(lab.writer))
+            if lab.view is not prev or flags != status:
+                prev, status = lab.view, flags
+                payload = dict(prev, sequence=flags[0], paused=flags[1], recording=flags[2])
+                if image is not lab.stream.jpeg:
+                    image = lab.stream.jpeg
+                    payload["eye"] = base64.b64encode(image).decode()
+                    payload["boxes"] = lab.stream.boxes
+                yield "data:" + json.dumps(payload, separators=(",", ":")) + "\n\n"
+            await asyncio.sleep(0.018)
+
+    return StreamingResponse(
+        frames(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
 def application(lab, mesh, hosts, ws_port):
     async def index(request):
         return FileResponse(HERE / "index.html", headers={"Cache-Control": "no-store"})
@@ -37,23 +61,6 @@ def application(lab, mesh, hosts, ws_port):
     async def geometry(request):
         return Response(
             mesh, media_type="application/octet-stream", headers={"Content-Encoding": "gzip"}
-        )
-
-    async def feed(request):
-        async def frames():
-            prev = image = None
-            while True:
-                if lab.view is not prev:
-                    prev = lab.view
-                    payload = dict(prev)
-                    if image is not lab.stream.jpeg:
-                        image = lab.stream.jpeg
-                        payload["eye"] = base64.b64encode(image).decode()
-                    yield "data:" + json.dumps(payload, separators=(",", ":")) + "\n\n"
-                await asyncio.sleep(0.018)
-
-        return StreamingResponse(
-            frames(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
         )
 
     async def control(request):
@@ -82,6 +89,9 @@ def application(lab, mesh, hosts, ws_port):
             return JSONResponse({"id": lab.run_id})
         except (ValueError, RuntimeError) as err:
             return JSONResponse({"error": str(err)}, status_code=400)
+
+    async def feed(request):
+        return live_feed(lab)
 
     async def history(request):
         return JSONResponse(

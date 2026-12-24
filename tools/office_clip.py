@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from groenie.lab.office import office_sim
+from groenie.lab.scenarios import CATALOG
 from groenie.lab.studio import OUTPUT
 from groenie.lab.trial import SCENARIOS, Trial
 
@@ -23,19 +24,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=60)
     args = parser.parse_args()
     trial = Trial(args.scenario, {})
-    name = {
-        "v02": "STRIDE",
-        "v03": "BALANCE",
-        "neural": "AUTONOMY",
-        "rover": "ROVER",
-        "discover": "DISCOVER",
-        "explore": "EXPLORE",
-        "follow": "APPROACH",
-        "office": "PATROL",
-        "track": "FOLLOW BALL",
-        "recover": "OCCLUSION",
-        "select": "PICK BLUE",
-    }[trial.mode]
+    name = CATALOG[trial.scenario].title.upper()
     version = trial.state().get("controller", "v01")
     # The renderer mirrors the measured poses. Only the trial steps the physics.
     visual = office_sim(visual=True, mode=trial.mode)
@@ -54,7 +43,7 @@ def main():
     small = ImageFont.load_default(size=16)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     writer = ffmpeg.write_frames(
-        str(OUTPUT / f"{trial.mode}.mp4"),
+        str(OUTPUT / f"{trial.scenario}.mp4"),
         size,
         fps=25,
         quality=8,

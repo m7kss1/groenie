@@ -44,7 +44,7 @@ case "${1:-}" in
     exec "$runtime/bin/python" tools/cosmos_cpu.py
     ;;
   serve)
-    if [[ " $* " == *" --scenario neural "* || " $* " == *" --scenario rover "* ]] && [[ ! -f build/isaac/velocity.npz || ! -f build/isaac/avoid.npz ]]; then
+    if [[ " $* " =~ " --scenario "(neural|rover|memory|return)" " ]] && [[ ! -f build/isaac/velocity.npz || ! -f build/isaac/avoid.npz ]]; then
         bash "$0" isaac-setup
     fi
     bash "$0" planner &

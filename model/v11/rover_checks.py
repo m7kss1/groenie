@@ -249,3 +249,72 @@ def test_route_detour_requires_turning_without_progress(monkeypatch):
     rover.motor.heading += 4.0
     rover.progress()
     assert rover.detours == 1 and rover.escape == 0
+
+
+def test_object_memory_requires_two_fresh_matches_and_an_absence():
+    from types import SimpleNamespace
+
+    from groenie.lab.scenarios import ObjectMemory
+
+    mem = SimpleNamespace(latest=0, objects={})
+    trial = SimpleNamespace(explorer=SimpleNamespace(discovery=mem), presented=True)
+    task = ObjectMemory()
+
+    def detect(key):
+        mem.latest += 10
+        mem.objects = {
+            key: SimpleNamespace(last=mem.latest, key=key, label=3, colour=(24, 255, 170))
+        }
+        task.after(trial)
+
+    task.stage = "First look"
+    detect(4)
+    for _ in range(5):
+        task.after(trial)
+    assert not task.first
+    detect(4)
+    detect(4)
+    assert task.first == 4
+    trial.presented = False
+    task.stage = "Out of sight"
+    for _ in range(4):
+        mem.latest += 10
+        task.after(trial)
+    assert task.hidden == 4 and task.false_hits == 0
+    task.counts.clear()
+    task.stage = "Second look"
+    trial.presented = True
+    detect(4)
+    detect(4)
+    assert not task.passed()
+    detect(4)
+    assert task.passed()
+    task.second = 9
+    assert not task.passed()
+    task.second = 4
+    task.false_hits = 1
+    assert not task.passed()
+
+
+def test_home_evaluation_rejects_staying_at_start_and_bad_odometry():
+    from groenie.lab.scenarios import RoundTrip
+
+    test = RoundTrip()
+    test.home = True
+    assert not test.passed()
+    test.farthest = 0.62
+    test.distance = 0.43
+    assert not test.passed()
+    test.distance = 0.14
+    assert test.passed()
+
+
+def test_home_route_uses_clear_diagonals_only():
+    grid = Grid()
+    grid.xy = np.array([0.32, 0.32])
+    grid.odds.update({(x, y): -5 for x in range(6) for y in range(6)})
+    assert grid.plan((0, 0)) == [(3, 3), (2, 2), (1, 1), (0, 0)]
+    grid.cliffs.add((2, 2))
+    assert grid.plan((0, 0))
+    assert all(x != y for x, y in grid.path[:-1])
+    assert (2, 2) not in grid.path

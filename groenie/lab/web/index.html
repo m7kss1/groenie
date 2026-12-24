@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Groenie · Rover</title>
+    <link rel="icon" href="/ui/mark.svg" />
+    <link rel="stylesheet" href="/ui/console.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/three/build/three.module.min.js",
+          "three/addons/": "/three/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="/ui/console.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="/ui/mark.svg" alt="" width="34" />Groenie <span>/</span>
+        <span id="version">Rover</span>
+      </div>
+      <div class="spacer"></div>
+      <span id="connection" role="status">Connecting</span>
+      <button id="review">Results</button>
+      <a id="studio" target="_blank" rel="noopener" href="/studio" hidden>Foxglove ↗</a>
+    </header>
+    <main>
+      <div class="toolbar">
+        <nav id="missions" aria-label="Rover scenarios"></nav>
+        <button id="more" aria-haspopup="dialog">More tests <span>⌄</span></button>
+        <div class="spacer"></div>
+        <label id="latency"
+          >Servo delay
+          <select id="delay">
+            <option value="16">16 ms</option>
+            <option value="20" selected>20 ms</option>
+            <option value="24">24 ms</option>
+          </select>
+        </label>
+      </div>
+      <div id="notice" role="alert"></div>
+      <div class="layout">
+        <section id="workspace" aria-label="Live simulation">
+          <div id="stage">
+            <canvas id="world" aria-label="3D office. Drag to orbit and scroll to zoom."></canvas>
+            <div id="loading" role="status">Loading the office…</div>
+            <div id="survey" hidden>
+              <canvas id="floor" aria-label="Estimated position, route and obstacles"></canvas>
+              <div class="key">
+                <span>Route</span><span>Home</span><span>Objects</span><span>Drops</span
+                ><span>Obstacles</span>
+              </div>
+            </div>
+            <div class="views">
+              <button id="follow" aria-pressed="true">Follow</button>
+              <button id="room" aria-pressed="false">Room</button>
+              <button id="map" aria-pressed="false">Map</button>
+            </div>
+            <button id="expand" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+              <svg
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                viewBox="0 0 24 24"
+              >
+                <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+              </svg>
+            </button>
+            <div id="interact" hidden>
+              <input id="swatch" aria-label="Object color" type="color" value="#19c680" />
+              <button id="sample">Show object</button>
+              <button id="home">Go home</button>
+            </div>
+          </div>
+          <div id="timeline">
+            <div id="bar"></div>
+            <button id="pause" aria-label="Pause" title="Pause">
+              <svg viewBox="0 0 20 20" width="17">
+                <path id="symbol" d="M4 3h4v14H4zM12 3h4v14h-4z" />
+              </svg>
+            </button>
+            <button id="restart" title="Restart scenario" aria-label="Restart scenario">↺</button>
+            <time id="clock">00:00</time><small id="duration"></small>
+            <div class="spacer"></div>
+            <button id="record" title="Start a fresh recorded run">Record</button>
+          </div>
+        </section>
+        <aside>
+          <section>
+            <div class="label">
+              Head camera <span class="spacer"></span><span id="eyeMeta">RGB · 640 × 360</span>
+            </div>
+            <div class="sensor">
+              <img id="eye" alt="View through Groenie’s eye" />
+              <svg id="boxes" viewBox="0 0 640 360" aria-hidden="true"></svg>
+            </div>
+            <div class="line" id="objectLine"><span id="target"></span><span id="range"></span></div>
+          </section>
+          <section id="activity">
+            <div class="label">Activity <span class="spacer"></span><span id="mood"></span></div>
+            <div class="line">
+              <h1 id="phase">Starting</h1>
+              <span id="stageName"></span>
+            </div>
+            <p id="reason"></p>
+            <div id="score"></div>
+            <details id="memory">
+              <summary>Memory</summary>
+              <p></p>
+            </details>
+          </section>
+          <section id="motion">
+            <div class="label">
+              Foot load
+              <div class="spacer"></div>
+              <span id="left"></span><span id="right"></span>
+            </div>
+            <canvas
+              width="640"
+              height="100"
+              id="forces"
+              aria-label="Left and right foot loads over the last six seconds"
+            ></canvas>
+            <div class="line">
+              <span>Body tilt <b id="tilt">—</b></span
+              ><span>Bus <b id="bus">—</b></span
+              ><span id="motionStat"></span>
+            </div>
+          </section>
+        </aside>
+      </div>
+      <footer><span id="goal"></span><span id="engine"></span></footer>
+    </main>
+    <dialog id="experiments">
+      <div class="line">
+        <h2>Scenarios</h2>
+        <button data-close>Close</button>
+      </div>
+      <div id="options"></div>
+    </dialog>
+    <dialog id="results">
+      <div class="line">
+        <h2>Results</h2>
+        <button data-close>Close</button>
+      </div>
+      <div class="links">
+        <a href="/office.glb" download>Office GLB ↓</a><a href="/layout.json">Layout JSON ↓</a>
+      </div>
+      <h3>Recordings</h3>
+      <div id="runs"></div>
+      <div id="tables"></div>
+    </dialog>
+  </body>
+</html>

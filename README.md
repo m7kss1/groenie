@@ -1,43 +1,38 @@
-# Groenie v11
+# Groenie
 
-Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it walks on a learned policy, maps an office and remembers objects you show it.
+Groenie is the two-legged robot cat for [GroeneAI](https://github.com/groeneai). In MuJoCo, it explores an office, remembers objects and finds its way back to the start. Rover v11 runs locally on CPU. Physical walking is still untested.
 
-[![Groenie in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
+[![Groenie exploring the office in Rover](docs/rover.png)](docs/rover.md)
 
 ## Quick start
 
-These commands assume Ubuntu x86-64 with [uv](https://docs.astral.sh/uv/) installed.
+On Ubuntu x86-64 with [uv](https://docs.astral.sh/uv/) installed, run
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y git curl build-essential cmake libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglfw3
 git clone https://github.com/m7kss1/groenie.git
 cd groenie
-make isaac-setup rover
+make rover
 ```
 
-Open [Foxglove Studio on localhost:8768](http://127.0.0.1:8768/). The first build takes a few minutes.
+Open [Rover](http://127.0.0.1:8768/). The first launch downloads the Isaac Lab motion models and the browser renderer. Add `TAILNET=1` to share a session over Tailscale.
 
-For Tailscale, run `make rover TAILNET=1` and open the URL printed in the terminal.
+| Scenario | What to try |
+| --- | --- |
+| Free roam | Show an object, inspect the map or call Groenie home. |
+| Object memory | Watch the same cylinder appear twice and compare the tracking IDs. |
+| Round trip | Check how far Groenie gets from the start and how close it returns. |
+| More tests | Track a moving ball, follow a cube through distractions or compare controllers. |
 
-The [Rover guide](docs/rover.md) covers CPU setup, models, measurements and [hardware tests](hardware/v11.md). Walking is simulation only.
+[![Groenie following the blue cube](docs/office.png)](docs/office.md)
 
-| Scenario | What Groenie does | Command |
-| --- | --- | --- |
-| Rover | Map the room, inspect an object and return home | `make rover` or [set up Cosmos and Nemotron](docs/autonomy.md#nvidia-inference) and run `make nvidia` |
-| Autonomy | Compare the earlier v06 Isaac Lab controller | `make neural` |
-| Discover | Compare the same visual planner with the v03 gait | `make nvidia SCENARIO=discover` |
-| Explore | Walks around furniture and remembers visited areas | `make explore` |
-| Approach | Walks toward the ball, watches it and resumes exploring | `make explore SCENARIO=follow` |
-| Balance | Tests the learned v03 balance policy | `make office SCENARIO=v03` |
-| Stride | Tests v02 steering and camera stabilisation | `make office SCENARIO=v02` |
-| Patrol | Walks, brakes and turns around obstacles | `make office` |
-| Follow ball | Tracks a moving orange ball | `make office SCENARIO=track` |
-| Occlusion | Finds the ball again after it passes behind a screen | `make office SCENARIO=recover` |
-| Pick blue | Keeps watching the blue cube as the ball passes | `make office SCENARIO=select` |
+## Tools
 
-[![Groenie tracking the blue cube while a ball crosses its view](docs/office.png)](docs/office.md)
+- `make nvidia-setup nvidia` adds [Cosmos and Nemotron](docs/autonomy.md#nvidia-inference).
+- `make office-web` installs [Foxglove Studio](docs/office.md#foxglove-studio) for live telemetry and replay. Restart Rover after installation.
+- `make verify` runs the controller, physics, telemetry and browser checks.
 
-[Run with NVIDIA Cosmos and Nemotron](docs/autonomy.md) · [Walking tests](docs/autonomy.md#walking-tests)
+[![Interactive 3D preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
-[Walking lab](docs/lab.md) · [3D preview](https://m7kss1.github.io/groenie/) · [Office guide](docs/office.md) · [Hardware](hardware/README.md)
+[Rover guide](docs/rover.md) · [Walking lab](docs/lab.md) · [Hardware](hardware/README.md)

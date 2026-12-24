@@ -217,7 +217,7 @@ class Rover(Explorer):
             return super().command()
         # Stop chasing an unreachable frontier. Scan in a consistent direction
         # until the floor and corridor are clear, then reacquire a route.
-        if self.escape:
+        if self.escape and not (self.returning and g.path):
             if self.tick - self.last_floor > 20:
                 return "Check floor", 0.0, 0.0, 0.0, 0.24
             return "Explore", 0.076, 0.0, 0.0, 0.18

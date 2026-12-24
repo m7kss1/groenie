@@ -6,44 +6,22 @@ WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
-	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
-	@echo "make explore — Explore autonomously with v04, or use SCENARIO=follow"
-	@echo "make nvidia-setup nvidia — Run v11 with Isaac Lab, Cosmos and Nemotron"
-	@echo "make isaac-setup rover — Launch v11 with CPU vision, object memory and a local map"
-	@echo "make rover-test — Test v11 motion, observations and the virtual sensor link"
-	@echo "make isaac-setup neural — Run v06 without the vision and planning servers"
-	@echo "make neural-test — Check v06 in MuJoCo using the downloaded Isaac Lab weights"
-	@echo "make balance-train — Train a candidate residual policy in simulation"
-	@echo "make balance-test — Compare v01 through v03 under disturbances"
-	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all scenarios"
-	@echo "make office-test — Test patrol and tracking, then compare two walking profiles"
-	@echo "make office-browser — Check the full Studio in Chromium"
-	@echo "make office-clip — Render an office MP4 with MuJoCo"
-	@echo "make lab — Launch v01 Lab and Foxglove locally, add TAILNET=1 to share"
-	@echo "make lab-record — Record all four experiments to build/lab/runs"
-	@echo "make lab-test — Check recording, replay and policy handling without downloading weights"
-	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in v01 MuJoCo"
-	@echo "make hardware-kit — Generate and check the v01 fit kit, assembly and digital twin"
-	@echo "make hardware-fw — Compile OpenRB and XIAO firmware without flashing"
-	@echo "make v01-clip — Render the tethered v01 prototype walking in MuJoCo"
-	@echo "make walk     — Test the fitted gait and write a trace in build/walk"
-	@echo "make walk-clip — Render the walking trial at real-time speed"
-	@echo "make walk-fit — Run the optional CPU gait search"
-	@echo "make site     — Build the static 3D demo and assembly downloads in build/pages"
-	@echo "make site-check — Exercise the Pages build in Chromium"
-	@echo "make head     — Bundle the first C09 head assembly in build/Groenie-C09-Head-NL.zip"
-	@echo "make motion   — Compare the legacy PD and XL330 drives in build/motion.csv"
-	@echo "make fit      — Check C09 part clearance and mouth travel"
-	@echo "make sim      — Run the studio and MCP on 127.0.0.1:$(PORT)"
-	@echo "make sim TAILNET=1 — Share just the studio over Tailscale"
-	@echo "make viewer   — Open the native MuJoCo viewer"
-	@echo "make demo     — Render all views and telemetry in build/demo"
-	@echo "make clip     — Save a motion clip to build/Groenie-C09.mp4"
-	@echo "make check    — Simulate ten seconds without rendering"
-	@echo "make firmware — Build the C++ controller and host adapter"
-	@echo "make mass     — Estimate the mass and inertia of the printed links"
-	@echo "make export   — Export a standalone positional model to build/groenie.mjb"
-	@echo "make test     — Check the controller, physics, vision and MCP"
+	@echo "Groenie · Rover v11"
+	@echo "  make rover              Run the office on CPU at http://127.0.0.1:8768"
+	@echo "  make rover TAILNET=1    Share the simulation over Tailscale"
+	@echo "  make nvidia-setup nvidia  Add local Cosmos and Nemotron"
+	@echo "  make office-web         Install optional Foxglove Studio and MCAP replay"
+	@echo "  make rover-record SCENARIO=memory  Record object recognition or use SCENARIO=return"
+	@echo "  make verify             Check control, vision, motion, telemetry and the browser"
+	@echo "  make rover-test         Run the Isaac Lab walking benchmarks"
+	@echo "  make rover-endurance    Test 30 minutes of autonomous exploration"
+	@echo "  make fixture-test       Exercise the virtual sensor fixture"
+	@echo "  make hardware-fw        Compile OpenRB and XIAO firmware without flashing"
+	@echo "  make lab                Compare walking policies on port 8766"
+	@echo "See docs/rover.md and docs/office.md for other experiments."
+
+.PHONY: verify
+verify: test office-test console-test
 
 motion: firmware
 	uv run --locked python -m groenie.motion
@@ -163,14 +141,19 @@ lab-test: hardware-model
 SCENARIO ?= office
 OFFICE_PORT ?= 8768
 
-office-web: build/office/studio/index.html
+.PHONY: console-assets console-test rover-models rover-record
+console-assets: build/office/three/.ready
+
+build/office/three/.ready: tools/console_assets.sh
+	bash tools/console_assets.sh
+
+office-web: console-assets build/office/studio/index.html
 
 build/office/studio/index.html: tools/build_studio.sh
 	bash tools/build_studio.sh
 
 office: export OPENBLAS_NUM_THREADS = 1
-office: office-web hardware-model
-	@test -f build/office/benchmark.json || $(LAB).benchmark
+office: console-assets hardware-model
 	$(LAB).studio --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
 
 office-record: hardware-model
@@ -184,7 +167,8 @@ office-benchmark: hardware-model
 
 office-test: lab-test office-benchmark
 
-office-browser: office-web hardware-model
+office-browser: office-web console-test
+console-test: console-assets hardware-model
 	uv run --locked --extra lab --with playwright==1.66.1 python -m playwright install chromium --only-shell
 	uv run --locked --extra lab --with playwright==1.66.1 python -m tools.office_browser
 
@@ -216,8 +200,7 @@ neural-test: hardware-model
 
 nvidia: SCENARIO = rover
 nvidia: export OPENBLAS_NUM_THREADS = 1
-nvidia: office-web hardware-model
-	@test -f build/office/benchmark.json || $(LAB).benchmark
+nvidia: console-assets hardware-model
 	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
 
 nvidia-test: hardware-model
@@ -230,8 +213,12 @@ balance-test: hardware-model
 	OPENBLAS_NUM_THREADS=1 $(LAB).validate --workers $(WORKERS)
 
 .PHONY: rover rover-test rover-endurance rover-train masks-train people-setup fixture-test
-rover: SCENARIO = rover
-rover: office
+rover-models:
+	@test -f build/isaac/velocity.npz && test -f build/isaac/avoid.npz || bash tools/nvidia_local.sh isaac-setup
+
+rover rover-record: SCENARIO = rover
+rover: rover-models office
+rover-record: rover-models office-record
 
 people-setup:
 	uv venv --allow-existing --python 3.12 build/people/env
@@ -239,12 +226,12 @@ people-setup:
 	build/people/env/bin/python tools/people.py --setup
 
 rover-test: export OPENBLAS_NUM_THREADS = 1
-rover-test: hardware-model
+rover-test: rover-models hardware-model
 	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v11/rover_checks.py model/v11/motion_checks.py tests/test_fixture.py
 	$(LAB).validate --rover --workers $(WORKERS) --output build/office/v07.json
 	uv run --locked --extra lab python -m tools.neural_transitions --rover --workers $(WORKERS)
 
-rover-endurance: hardware-model
+rover-endurance: rover-models hardware-model
 	OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2 GROENIE_PEOPLE=0 GROENIE_NVIDIA=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY) --output build/office/endurance-$(DELAY).jsonl
 
 rover-train: hardware-model

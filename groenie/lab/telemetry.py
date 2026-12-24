@@ -116,6 +116,7 @@ class Stream:
         self.ranges = []
         self.points = deque(maxlen=301)  # Keep a rolling minute in continuous live mode.
         self.sample_color = None
+        self.boxes = []
 
     def clock(self, trial):
         self.last = self.epoch + trial.tick * 10_000_000
@@ -159,6 +160,9 @@ class Stream:
         if trial.mode == "rover" and tick % 10 == 0:
             walk = trial.explorer.motor
             mem = trial.explorer.discovery
+            visible = [o for o in mem.objects.values() if o.hits >= 3 and o.last == mem.latest]
+            if tick % 20 == 0:
+                self.boxes = [o.box for o in visible]
             self.send(
                 "objects",
                 {
@@ -171,8 +175,7 @@ class Stream:
                             "depth_m": o.depth if o.depth is not None else -1.0,
                             "bearing_rad": o.bearing,
                         }
-                        for o in mem.objects.values()
-                        if o.hits >= 3 and o.last == mem.latest
+                        for o in visible
                     ]
                 },
                 t,

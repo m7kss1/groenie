@@ -1,38 +1,47 @@
 # Groenie
 
-Groenie is the two-legged robot cat for [GroeneAI](https://github.com/groeneai). In MuJoCo, it explores an office, remembers objects and finds its way back to the start. Rover v11 runs locally on CPU. Physical walking is still untested.
+Groenie is a two-legged robot cat designed as the mascot for [GroeneAI](https://github.com/groeneai), a coding agent for ClickHouse. It explores a simulated office on its own. A camera behind the glowing eye tracks objects, and a depth sensor maps obstacles.
 
-[![Groenie exploring the office in Rover](docs/rover.png)](docs/rover.md)
+[![Groenie from two angles, with the head and chest covers removed on the right to show the mechanism](docs/assembly.jpg)](model/C10/README.md)
+
+The [mechanical design](model/C10/README.md) fits [15 servos](hardware/axes.csv) into a 33 cm frame. Walking has only been tested in MuJoCo, a physics simulator. The [hardware guide](hardware/README.md) covers parts and bench tests.
 
 ## Quick start
 
-On Ubuntu x86-64 with [uv](https://docs.astral.sh/uv/) installed, run
+You can run the simulation on a CPU. On Ubuntu x86-64, install [uv](https://docs.astral.sh/uv/) to manage Python dependencies.
 
-```bash
+```sh
 sudo apt-get update
-sudo apt-get install -y git curl build-essential cmake libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglfw3
+sudo apt-get install -y git curl build-essential cmake libegl1 libegl-mesa0 \
+  libgl1 libgl1-mesa-dri libglfw3
 git clone https://github.com/m7kss1/groenie.git
 cd groenie
 make rover
 ```
 
-Open [Rover](http://127.0.0.1:8768/). The first launch downloads the Isaac Lab motion models and the browser renderer. Add `TAILNET=1` to share a session over Tailscale.
+The first run downloads the 3D viewer and [models for walking and obstacle avoidance](docs/autonomy.md#autonomy--v06). To share the simulation over a private Tailscale network, use `make rover TAILNET=1`.
 
-| Scenario | What to try |
-| --- | --- |
-| Free roam | Show an object, inspect the map or call Groenie home. |
-| Object memory | Watch the same cylinder appear twice and compare the tracking IDs. |
-| Round trip | Check how far Groenie gets from the start and how close it returns. |
-| More tests | Track a moving ball, follow a cube through distractions or compare controllers. |
+Open [the simulator](http://127.0.0.1:8768/). Groenie starts in **Free roam**. **Room** shows the full office. **Map** shows what Groenie has discovered. Select **Go home** to call it back.
 
-[![Groenie following the blue cube](docs/office.png)](docs/office.md)
+## How far does it walk?
 
-## Tools
+In four minutes of **Free roam**, Groenie covered **5.98 m** and finished **2.64 m** from the start. Turns took up 47% of the run. The plot shows [one run sampled once per second](docs/free-roam.csv).
 
-- `make nvidia-setup nvidia` adds [Cosmos and Nemotron](docs/autonomy.md#nvidia-inference).
-- `make office-web` installs [Foxglove Studio](docs/office.md#foxglove-studio) for live telemetry and replay. Restart Rover after installation.
-- `make verify` runs the controller, physics, telemetry and browser checks.
+![Route across an 8 × 6 m office, with total path length in green and distance from the start in blue](docs/free-roam.svg)
 
-[![Interactive 3D preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
+## Memory and navigation tests
 
-[Rover guide](docs/rover.md) · [Walking lab](docs/lab.md) · [Hardware](hardware/README.md)
+**Object memory** hides a cylinder for six seconds, then shows it again. Here the tracker assigned ID 3 to both sightings and reported no detections during the gap.
+
+[![The head camera detects the cylinder again. Both sightings have ID 3, with zero false detections in 60 hidden frames.](docs/rover.png)](docs/rover.md)
+
+**Round trip** checks that Groenie travels at least 40 cm from the start and returns to within 25 cm. Groenie estimates its position from sensor readings. MuJoCo measures the final error.
+
+These commands run without a browser and save recordings in `build/office/runs/`.
+
+```sh
+make rover-record SCENARIO=memory
+make rover-record SCENARIO=return
+```
+
+[More experiments and replay](docs/office.md) · [How the controller works](docs/rover.md) · [Optional NVIDIA models for object naming and planning](docs/autonomy.md#nvidia-inference)

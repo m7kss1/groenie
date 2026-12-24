@@ -1,5 +1,5 @@
 [Unit]
-Description=Groenie Rover v11 and office telemetry
+Description=Groenie Rover v16 and office telemetry
 After=network-online.target
 StartLimitIntervalSec=0
 

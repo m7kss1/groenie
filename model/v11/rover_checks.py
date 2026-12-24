@@ -1,4 +1,4 @@
-"""Offline v07-v11 checks, including real RGB masks and unscripted recovery physics."""
+"""Offline v07-v16 checks, including real RGB masks and unscripted recovery physics."""
 
 import json
 
@@ -25,20 +25,26 @@ def test_policy_is_finite_and_trained():
 
 @pytest.mark.parametrize("delay", [16, 20, 24])
 @pytest.mark.parametrize("side", [-1, 1])
-def test_get_up_or_decline_unsupported_pose(delay, side):
+def test_get_up_from_front_and_back(delay, side):
     s = Course(delay=delay).build()
     h = s.controller.target.copy()
     s.data.qpos[3:7] = [0.7071, side * 0.7071, 0.0, 0.0]
     s.data.qpos[2] = 0.108
     mj.mj_forward(s.model, s.data)
     recovery = Recovery()
-    for _ in range(310):
+    for _ in range(540):
         recovery.step(s, h)
-    if side == 1:
-        assert recovery.result == "Recovered after fall"
-        assert s.data.body("trunk").xmat[8] > 0.98
-    else:
-        assert recovery.elapsed == 90 and recovery.result == "Unsupported fall"
+    assert recovery.result == "Recovered after fall"
+    assert recovery.rolled == (side < 0)
+    assert s.data.body("trunk").xmat[8] > 0.98
+
+
+def test_recovery_rejects_an_unsupported_orientation():
+    s = Course().build()
+    recovery = Recovery()
+    for _ in range(100):
+        recovery.step(s, s.controller.target)
+    assert recovery.elapsed == 90 and recovery.result == "Unsupported fall"
 
 
 def test_frame_floor_drop_and_route():
@@ -197,7 +203,7 @@ def test_rover_records_controller_map_and_visual_tracks(monkeypatch, tmp_path):
             lab.advance()
         rover = lab.trial.explorer
         assert rover.grid.scans > 0 and rover.motor.count > 0
-        assert rover.state()["controller"] == "v11"
+        assert rover.state()["controller"] == "v16"
         rover.go_home()
         assert rover.command()[0] == "Home"
         rover.go_home()

@@ -105,11 +105,11 @@ jobs:
       - name: Summarize the build
         run: |
           echo "## Web preview" >> "$GITHUB_STEP_SUMMARY"
-          echo "Chrome verified rotation controls, shell removal, five viewport sizes, and the six-plate download." >> "$GITHUB_STEP_SUMMARY"
+          echo "Chrome verified rotation controls, shell removal, five viewport sizes, route playback and the v01 download." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: groenie-first-head
-          path: build/Groenie-C09-Head-NL.zip
+          name: groenie-pages-kit
+          path: build/Groenie-v01.zip
           retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

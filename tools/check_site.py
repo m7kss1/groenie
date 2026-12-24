@@ -28,31 +28,39 @@ def verify(base):
         page.goto(base)
         page.wait_for_selector("#robot:visible", timeout=20000)
         assert page.locator("html").get_attribute("lang") == "en"
-        assert not page.locator("audio,video,iframe,form,input").count()
+        assert not page.locator("audio,video,iframe,form,input:not([type=range])").count()
         page.get_by_role("button", name="Play motion").click()
         page.get_by_role("button", name="Pause motion").click()
         model = page.locator("#robot")
         page.wait_for_timeout(500)
         exterior = model.screenshot()
-        page.get_by_role("button", name="Remove shell").click()
+        page.get_by_role("button", name="Open covers").click()
         page.wait_for_timeout(500)
         assert model.screenshot() != exterior
         model.press("ArrowRight")
         page.wait_for_timeout(500)
         model.press("Home")
-        page.get_by_role("button", name="Show shell").click()
+        page.get_by_role("button", name="Close covers").click()
         for link in page.locator('a[href^="#"]').all():
             assert page.locator(link.get_attribute("href")).count() == 1
         for width in (320, 390, 768, 1024, 1440):
             page.set_viewport_size({"width": width, "height": 850})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
-        assert page.request.get(base + "assembly.pdf").body().startswith(b"%PDF")
+        assert page.request.get(base + "Groenie-v01.glb").body().startswith(b"glTF")
+        page.locator("#time").press("Home")
+        assert "0.00 m walked" in page.locator("#distance").inner_text()
+        page.locator("#time").press("End")
+        assert page.locator("#elapsed").inner_text() == "4:00"
         with page.expect_download() as download:
-            page.get_by_role("link", name="Download head kit").click()
+            page.get_by_role("link", name="Download build kit").click()
         with ZipFile(download.value.path()) as kit:
             assert kit.testzip() is None
-            assert len([n for n in kit.namelist() if n.endswith(".3mf")]) == 6
-            assert kit.read("Head-NL.pdf") == (ROOT / "model/C09/Head-NL.pdf").read_bytes()
+            assert {
+                "STL/91_HornGauge.stl",
+                "STL/01_Hood.stl",
+                "Groenie-v01.glb",
+                "hardware/axes.csv",
+            } <= set(kit.namelist())
         assert not errors, errors
         browser.close()
 

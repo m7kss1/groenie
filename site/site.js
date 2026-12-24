@@ -12,7 +12,7 @@ let paused = reduced.matches
 function fallback() {
   canvas.hidden = tools.hidden = true
   byId('portrait').hidden = false
-  hint.textContent = 'Groenie C09 · Blender render'
+  hint.textContent = 'Groenie v01 · Blender render'
 }
 
 async function start() {
@@ -46,7 +46,9 @@ async function start() {
   shell.onclick = () => {
     const inside = shell.getAttribute('aria-pressed') !== 'true'
     shell.setAttribute('aria-pressed',String(inside))
-    shell.textContent = inside ? 'Show shell' : 'Remove shell'
+    shell.textContent = inside ? 'Close covers' : 'Open covers'
+    hint.textContent = inside ? 'Head and chest open' : 'Drag to rotate'
+    view(inside ? 'rear' : 'portrait')
   }
   const setPause = state => {
     paused = state
@@ -77,3 +79,29 @@ copy.onclick = async () => {
   }
   setTimeout(() => { copy.textContent = 'Copy commands' }, 1800)
 }
+
+async function route() {
+  const csv = await fetch('free-roam.csv')
+  if (!csv.ok) return
+  const rows = (await csv.text()).trim().split('\n').slice(1).map(row => row.split(',').map(Number))
+  const slider = byId('time')
+  const cursor = byId('cursor')
+  const point = cursor.querySelector('circle')
+  const line = cursor.querySelector('line')
+  slider.max = rows.length - 1
+  slider.value = slider.max
+  slider.oninput = () => {
+    const [seconds, x, y, path, radius] = rows[slider.valueAsNumber]
+    const graphX = 640 + 490 * seconds / rows.at(-1)[0]
+    line.setAttribute('x1',graphX)
+    line.setAttribute('x2',graphX)
+    point.setAttribute('cx',276 + 60 * x)
+    point.setAttribute('cy',254 - 60 * y)
+    byId('elapsed').value = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+    byId('distance').value = path.toFixed(2)+' m walked · '+radius.toFixed(2)+' m from start'
+  }
+  slider.oninput()
+  cursor.removeAttribute('hidden')
+  slider.disabled = false
+}
+route().catch(() => { byId('time').hidden = true })

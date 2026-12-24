@@ -6,14 +6,15 @@ WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
-	@echo "Groenie · Rover v11"
-	@echo "  make rover              Run the office on CPU at http://127.0.0.1:8768"
+	@echo "Groenie · Rover v16"
+	@echo "  make rover              Run the office on CPU (optionally with SEED=42)"
 	@echo "  make rover TAILNET=1    Share the simulation over Tailscale"
 	@echo "  make nvidia-setup nvidia  Add local Cosmos and Nemotron"
 	@echo "  make office-web         Install optional Foxglove Studio and MCAP replay"
-	@echo "  make rover-record SCENARIO=memory  Record object recognition or use SCENARIO=return"
+	@echo "  make rover-record SCENARIO=memory  Record a guided test (memory, return or person)"
 	@echo "  make verify             Check control, vision, motion, telemetry and the browser"
 	@echo "  make rover-test         Run the Isaac Lab walking benchmarks"
+	@echo "  make rover-suite        Run 100 seeded office trials on CPU"
 	@echo "  make rover-endurance    Test 30 minutes of autonomous exploration"
 	@echo "  make fixture-test       Exercise the virtual sensor fixture"
 	@echo "  make hardware-fw        Compile OpenRB and XIAO firmware without flashing"
@@ -56,8 +57,8 @@ mass:
 
 test: firmware
 	ctest --test-dir build/firmware --output-on-failure
-	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11
-	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11 model/v16
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11 model/v16
 	uv run --locked python -m pytest -q
 
 clip: firmware
@@ -67,7 +68,7 @@ clip: firmware
 head:
 	python3 model/C09/head_kit.py
 
-site: firmware
+site: hardware-kit
 	uv run --locked python -m tools.build_site
 
 site-check: site
@@ -135,7 +136,7 @@ lab-record: hardware-model lab-models
 	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
 
 lab-test: hardware-model
-	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py model/v06/neural_checks.py model/v11/rover_checks.py --junitxml=build/office/tests.xml
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py model/v06/neural_checks.py model/v11/rover_checks.py model/v16/exploration_checks.py --junitxml=build/office/tests.xml
 
 .PHONY: office office-web office-record office-clip office-test office-browser office-benchmark
 SCENARIO ?= office
@@ -154,10 +155,10 @@ build/office/studio/index.html: tools/build_studio.sh
 
 office: export OPENBLAS_NUM_THREADS = 1
 office: console-assets hardware-model
-	$(LAB).studio --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
+	$(LAB).studio --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(SEED),--seed $(SEED)) $(if $(filter 1,$(TAILNET)),--tailnet)
 
 office-record: hardware-model
-	$(LAB).studio --record --scenario $(SCENARIO) --delay $(DELAY)
+	$(LAB).studio --record --scenario $(SCENARIO) --delay $(DELAY) $(if $(SEED),--seed $(SEED))
 
 office-clip: hardware-model
 	uv run --locked --extra lab --with imageio-ffmpeg==0.6.0 python -m tools.office_clip --scenario $(SCENARIO)
@@ -201,7 +202,7 @@ neural-test: hardware-model
 nvidia: SCENARIO = rover
 nvidia: export OPENBLAS_NUM_THREADS = 1
 nvidia: console-assets hardware-model
-	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
+	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(SEED),--seed $(SEED)) $(if $(filter 1,$(TAILNET)),--tailnet)
 
 nvidia-test: hardware-model
 	MUJOCO_GL=egl uv run --locked --extra lab python -m tools.nvidia_smoke
@@ -227,12 +228,28 @@ people-setup:
 
 rover-test: export OPENBLAS_NUM_THREADS = 1
 rover-test: rover-models hardware-model
-	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v11/rover_checks.py model/v11/motion_checks.py tests/test_fixture.py
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v11/rover_checks.py model/v16/exploration_checks.py model/v11/motion_checks.py tests/test_fixture.py
 	$(LAB).validate --rover --workers $(WORKERS) --output build/office/v07.json
+	$(LAB).validate --terrain --workers $(WORKERS) --output build/office/v16.json
 	uv run --locked --extra lab python -m tools.neural_transitions --rover --workers $(WORKERS)
 
+.PHONY: rover-suite site-motion terrain-fit terrain-test
+COUNT ?= 100
+TRIAL_SECONDS ?= 60
+rover-suite: rover-models hardware-model
+	OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.rover_suite --workers $(WORKERS) --count $(COUNT) --seconds $(TRIAL_SECONDS) $(if $(SEED),--first $(SEED)) $(if $(HOME_AT),--home-at $(HOME_AT))
+
+terrain-test: rover-models hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).validate --thresholds --workers $(WORKERS) --output build/office/thresholds.json
+
+terrain-fit: rover-models hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.fit_terrain --workers $(WORKERS)
+
+site-motion: rover-models hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.site_motion
+
 rover-endurance: rover-models hardware-model
-	OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2 GROENIE_PEOPLE=0 GROENIE_NVIDIA=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY) --output build/office/endurance-$(DELAY).jsonl
+	OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2 GROENIE_PEOPLE=0 GROENIE_NVIDIA=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY) $(if $(SEED),--seed $(SEED)) --output build/office/endurance-$(DELAY).jsonl
 
 rover-train: hardware-model
 	WORKERS=$(WORKERS) bash tools/train_cpu.sh walking

@@ -45,16 +45,34 @@ def courses():
         yield "soft", Course(delay=delay, carpet=True)
 
 
+def thresholds():
+    """Paired, unseen thresholds for the long-delay policy."""
+    rng = np.random.default_rng(20261224)
+    for h in (3, 5):
+        for _ in range(24):
+            yield (
+                f"threshold-{h}mm",
+                Course(
+                    bar_mm=h,
+                    distance=rng.uniform(0.31, 0.53),
+                    delay=24,
+                    mass=rng.uniform(0.96, 1.04),
+                    friction=rng.uniform(0.75, 1.0),
+                    volts=rng.uniform(4.85, 5.15),
+                ),
+            )
+
+
 def evaluate(task):
     name, course, version = task
     sim = Episode(
         course,
         weights() if version == "v03" else None,
         baseline=version == "v01",
-        neural=version in ("v06", "v07"),
+        neural=version in ("v06", "v07", "v16"),
     )
-    if version == "v07":
-        sim.motor = Locomotion(sim.sim)
+    if version in ("v07", "v16"):
+        sim.motor = Locomotion(sim.sim, terrain=version == "v16")
     result = sim.run(20)
     return dict(
         test=name,
@@ -75,17 +93,44 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--output", type=Path, default=Path("build/office/validation.json"))
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--neural",
         action="store_true",
         help="Evaluate v06 with the downloaded Isaac Lab checkpoints",
     )
-    parser.add_argument("--rover", action="store_true")
+    mode.add_argument("--rover", action="store_true")
+    mode.add_argument("--terrain", action="store_true")
+    mode.add_argument(
+        "--thresholds",
+        action="store_true",
+        help="Compare the two actors on a second set of 24 ms thresholds",
+    )
     args = parser.parse_args()
-    versions = ("v07",) if args.rover else ("v06",) if args.neural else ("v01", "v02", "v03")
+    if args.thresholds:
+        versions = ("v07", "v16")
+    elif args.terrain:
+        versions = ("v16",)
+    elif args.rover:
+        versions = ("v07",)
+    elif args.neural:
+        versions = ("v06",)
+    else:
+        versions = ("v01", "v02", "v03")
+    cases = thresholds() if args.thresholds else courses()
     with ProcessPoolExecutor(args.workers) as pool:
-        rows = list(pool.map(evaluate, [(n, c, v) for n, c in courses() for v in versions]))
+        rows = list(pool.map(evaluate, [(n, c, v) for n, c in cases for v in versions]))
     for version in versions:
+        selected = [r for r in rows if r["version"] == version]
+        print(
+            version,
+            sum(r["passed"] for r in selected),
+            "/",
+            len(selected),
+            "passed,",
+            sum(r["fell"] for r in selected),
+            "falls",
+        )
         for test in dict.fromkeys(r["test"] for r in rows):
             runs = [r for r in rows if r["test"] == test and r["version"] == version]
             print(
@@ -101,7 +146,9 @@ def main():
     partial = args.output.with_suffix(".partial")
     partial.write_text(json.dumps(rows, indent=2) + "\n")
     partial.replace(args.output)
-    if (args.neural or args.rover) and any(not r["passed"] for r in rows if r["test"] == "level"):
+    if (args.neural or args.rover or args.terrain) and any(
+        not r["passed"] for r in rows if r["test"] == "level"
+    ):
         raise SystemExit("Neural gait failed a level course")
 
 

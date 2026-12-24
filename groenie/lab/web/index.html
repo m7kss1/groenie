@@ -32,9 +32,12 @@
         <nav id="missions" aria-label="Rover scenarios"></nav>
         <button id="more" aria-haspopup="dialog">More tests <span>⌄</span></button>
         <div class="spacer"></div>
+        <select id="layout" aria-label="Office layout" hidden>
+          <option value="-1">Original</option>
+        </select>
         <label id="latency"
           >Servo delay
-          <select id="delay">
+          <select id="delay" aria-label="Servo delay">
             <option value="16">16 ms</option>
             <option value="20" selected>20 ms</option>
             <option value="24">24 ms</option>
@@ -99,7 +102,9 @@
               <img id="eye" alt="View through Groenie’s eye" />
               <svg id="boxes" viewBox="0 0 640 360" aria-hidden="true"></svg>
             </div>
-            <div class="line" id="objectLine"><span id="target"></span><span id="range"></span></div>
+            <div class="line" id="objectLine">
+              <span id="target"></span><span id="range"></span>
+            </div>
           </section>
           <section id="activity">
             <div class="label">Activity <span class="spacer"></span><span id="mood"></span></div>

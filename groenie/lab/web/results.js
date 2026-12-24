@@ -38,22 +38,30 @@ export function results(data, config) {
     row.className = "run"
     const name = config.scenarios[run.scenario ?? run.mode]?.title ?? run.mode
     const text = element("div", name + " · " + run.result)
-    const stamp = run.id.slice(0, 15).replace(/(....)(..)(..)T(..)(..)(..)/, "$1-$2-$3 $4:$5:$6 UTC")
+    const stamp = run.id
+      .slice(0, 15)
+      .replace(/(....)(..)(..)T(..)(..)(..)/, "$1-$2-$3 $4:$5:$6 UTC")
     const score =
-      run.scenario === "return"
-        ? Math.round(run.home_error_m * 100) + " cm from home"
-        : run.scenario === "memory"
-          ? "ID " +
-            (run.first_id || "—") +
-            " → " +
-            (run.second_id || "—") +
-            " · " +
-            run.false_hits +
-            " false hits"
-          : run.controller || run.mode === "office"
-            ? run.peak_deg + "° peak"
-            : run.coverage_pct + "% visible"
-    text.append(element("small", [stamp, run.delay_ms + " ms", run.time_s + " s", score].join(" · ")))
+      run.scenario === "rover" && run.path_m != null
+        ? run.path_m.toFixed(2) + " m · " + Math.round(run.surveyed_pct) + "% surveyed"
+        : run.scenario === "person"
+          ? run.follow_s + " s following"
+          : run.scenario === "return"
+            ? Math.round(run.home_error_m * 100) + " cm from home"
+            : run.scenario === "memory"
+              ? "ID " +
+                (run.first_id || "—") +
+                " → " +
+                (run.second_id || "—") +
+                " · " +
+                run.false_hits +
+                " false hits"
+              : run.controller || run.mode === "office"
+                ? run.peak_deg + "° peak"
+                : run.coverage_pct + "% visible"
+    text.append(
+      element("small", [stamp, run.delay_ms + " ms", run.time_s + " s", score].join(" · ")),
+    )
     const links = document.createElement("div")
     links.className = "links"
     for (const [label, url] of [

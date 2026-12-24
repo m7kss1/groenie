@@ -82,7 +82,20 @@ def check(url):
                 assert state["presented"] and state["sample_color"] == "e62481"
                 page.locator("#sample").click()
                 expect(page.locator("#sample")).to_have_text("Show object")
-            if mode in ("memory", "return"):
+            if mode == "rover":
+                page.locator("#layout").select_option("11")
+                expect(page.locator("#layout")).to_have_value("11")
+                page.wait_for_function(
+                    "() => fetch('/state').then(r=>r.json()).then(s=>s.floor_seed===11)"
+                )
+                expect(page.locator("#score")).to_contain_text("surveyed")
+                for width in (320, 390, 768, 1024):
+                    page.set_viewport_size({"width": width, "height": 850})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+                        width
+                    )
+                page.set_viewport_size({"width": 1500, "height": 940})
+            if mode in ("memory", "return", "person"):
                 expect(page.locator("#interact")).to_be_hidden()
                 expect(page.locator("#score")).not_to_be_empty()
             if spec["group"] == "Vision":

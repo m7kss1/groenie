@@ -88,7 +88,7 @@ class MotionLimits:
         if speed or rate:
             # Tuck the heavy head closer to the body while moving.
             speed = min(speed, getattr(motor, "moving_speed_limit", 0.086))
-            rate = bound(rate, 0.16)
+            rate = bound(rate, getattr(motor, "pivot_limit", 0.16))
             yaw = bound(yaw, 0.16)
             pitch = max(0.075, min(0.22, pitch))
         elif motor.power:
@@ -275,10 +275,10 @@ class Explorer:
                     body_observation(sim, c),
                     self.scan,
                     (self.tick % 10) / 100,
-                    self.speed if self.phase in ("Explore", "Approach") else 0.0,
+                    self.speed if self.phase in ("Explore", "Approach", "Follow person") else 0.0,
                     self.rate,
                 )
-            if self.phase in ("Explore", "Approach"):
+            if self.phase in ("Explore", "Approach", "Follow person"):
                 vx, _, wz = self.navigator.command
                 self.speed = min(self.speed, float(vx))
                 # Groenie cannot sidestep. Project the requested turn into its trained range.

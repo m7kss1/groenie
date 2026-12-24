@@ -9,6 +9,7 @@ from .. import ROOT
 from .neural import NeuralWalk
 
 CHECKPOINT = ROOT / "model/v07/policy.json"
+TERRAIN = ROOT / "model/v16/terrain.json"
 ACTIONS = 7
 INPUTS = 9
 HORIZON = 72
@@ -22,7 +23,7 @@ def load_policy(path=CHECKPOINT):
         or matrix.shape != (ACTIONS, INPUTS)
         or not np.isfinite(matrix).all()
     ):
-        raise ValueError("Invalid v07 policy")
+        raise ValueError("Invalid locomotion policy")
     return matrix
 
 
@@ -30,15 +31,20 @@ class Locomotion(NeuralWalk):
     """Bounded, symmetric residuals driven by learned recurrent state and body feedback."""
 
     # Stopping after a tight curve can tip the camera over the toes.
+    pivot_limit = 0.20
     moving_turn_limit = 0.05
     moving_speed_limit = 0.078
 
-    def __init__(self, sim, policy=None):
+    def __init__(self, sim, policy=None, *, terrain=False):
         super().__init__(sim)
-        self.policy = load_policy() if policy is None else policy
+        self.terrain = terrain and sim.motors.config.delay_ms == 24
+        checkpoint = TERRAIN if self.terrain else CHECKPOINT
+        if self.terrain:
+            self.moving_speed_limit = 0.076
+        self.policy = load_policy(checkpoint) if policy is None else policy
         self.camera = np.zeros(4)
         if policy is None:
-            cfg = json.loads(CHECKPOINT.read_text())
+            cfg = json.loads(checkpoint.read_text())
             self.camera = np.array(cfg["camera"])
             balance = np.array(cfg["balance"])
             if (
@@ -46,7 +52,7 @@ class Locomotion(NeuralWalk):
                 or balance.shape != (6,)
                 or not np.isfinite(np.r_[self.camera, balance]).all()
             ):
-                raise ValueError("Invalid v07 stabiliser")
+                raise ValueError("Invalid camera or balance weights")
             self.net = {**self.net, "balance": balance}
         self.actions = np.zeros(ACTIONS)
         self.goal = np.zeros(ACTIONS)

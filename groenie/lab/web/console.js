@@ -3,7 +3,9 @@ import { element, results } from "./results.js"
 
 const $ = (id) => document.getElementById(id)
 const clock = (seconds) =>
-  [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, "0")).join(":")
+  [Math.floor(seconds / 60), Math.floor(seconds % 60)]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":")
 const cm = (value) => Math.round(value * 100) + " cm"
 let config,
   world,
@@ -33,6 +35,8 @@ async function query(url, body) {
 }
 
 function scenarios() {
+  for (let id = 0; id < 100; id++)
+    $("layout").add(new Option("Layout " + String(id).padStart(2, "0"), id))
   const groups = new Map()
   for (const [id, s] of Object.entries(config.scenarios)) {
     const button = element("button", "")
@@ -59,7 +63,8 @@ function scenarios() {
     }
   }
   if (!config.scenarios.rover.available) {
-    $("notice").textContent = "Rover requires the motion models. Run make isaac-setup, then restart."
+    $("notice").textContent =
+      "Rover requires the motion models. Run make isaac-setup, then restart."
   }
   $("studio").hidden = !config.studio
 }
@@ -75,6 +80,14 @@ function controls() {
   }
   $("delay").disabled = $("restart").disabled = locked || recording
   $("delay").value = s.delay_ms
+  $("layout").hidden = s.scenario !== "rover"
+  $("layout").disabled = locked || recording
+  if (s.scenario === "rover" && !busy) {
+    if (s.floor_seed >= 100 && !$("layout").querySelector('[value="' + s.floor_seed + '"]')) {
+      $("layout").add(new Option("Layout " + s.floor_seed, s.floor_seed))
+    }
+    $("layout").value = s.floor_seed
+  }
   $("pause").disabled = locked || ended
   $("pause").title = paused ? "Resume simulation" : "Pause"
   $("pause").setAttribute("aria-label", $("pause").title)
@@ -112,7 +125,7 @@ function controls() {
 function display() {
   const { state: s, led } = frame
   const spec = config.scenarios[s.scenario]
-  $("version").textContent = spec.group === "Rover" ? "Rover v11" : spec.title
+  $("version").textContent = spec.group === "Rover" ? "Rover " + s.controller : spec.title
   $("goal").textContent = spec.goal
   $("clock").textContent = clock(s.time_s)
   $("duration").textContent = s.duration_s ? "/ " + clock(s.duration_s) : ""
@@ -122,7 +135,10 @@ function display() {
     .join("  /  ")
   $("phase").textContent = s.result || s.phase
   $("mood").textContent = s.mood || ""
-  $("mood").style.setProperty("--ring", "rgb(" + led.map((v) => Math.round(v * 255)).join(",") + ")")
+  $("mood").style.setProperty(
+    "--ring",
+    "rgb(" + led.map((v) => Math.round(v * 255)).join(",") + ")",
+  )
   $("stageName").textContent = s.stage || ""
   const goal = s.intent ? [s.intent, s.object].filter(Boolean).join(" ") : ""
   $("reason").textContent = s.result
@@ -134,46 +150,57 @@ function display() {
         : s.reason
           ? (s.planner === "Cosmos + Nemotron" ? "Nemotron · " : "") + s.reason
           : goal || spec.goal
-  $("target").textContent =
-    s.visible && s.object
+  $("target").textContent = s.person
+    ? "Person"
+    : s.visible && s.object
       ? s.object
       : s.gesture || (s.person ? "Person" : s.presented ? "Sample in scene" : "No target selected")
   $("range").textContent =
-    s.visible && s.object_range_m > 0
-      ? cm(s.object_range_m)
-      : s.range_m > 0
-        ? cm(s.range_m) + " nearest"
-        : ""
+    s.person_range_m > 0
+      ? cm(s.person_range_m)
+      : s.visible && s.object_range_m > 0
+        ? cm(s.object_range_m)
+        : s.range_m > 0
+          ? cm(s.range_m) + " nearest"
+          : ""
   $("memory").hidden = !s.scene
   $("memory").querySelector("summary").textContent = "Memory · " + (s.remembered ?? 0)
   $("memory").querySelector("p").textContent = s.scene || ""
   $("score").textContent =
-    s.scenario === "memory"
-      ? "ID " +
-        (s.first_id || "—") +
-        " → " +
-        (s.second_id || "—") +
-        " · " +
-        s.false_hits +
-        " false hits in " +
-        s.hidden_frames +
-        " hidden frames"
-      : s.scenario === "return"
-        ? "Farthest " + cm(s.farthest_m) + " · Home " + cm(s.home_error_m)
-        : spec.group === "Vision"
-          ? s.acquisitions +
-            " lock" +
-            (s.acquisitions === 1 ? "" : "s") +
-            " · " +
-            s.coverage_pct +
-            "% visible"
-          : s.mode === "rover"
-            ? s.visited +
-              (s.visited === 1 ? " cell" : " cells") +
-              " visited · " +
-              s.detours +
-              (s.detours === 1 ? " detour" : " detours")
-            : ""
+    s.scenario === "person"
+      ? s.follow_s.toFixed(1) + " s following · " + s.lost_stop_s.toFixed(1) + " s stopped on loss"
+      : s.scenario === "memory"
+        ? "ID " +
+          (s.first_id || "—") +
+          " → " +
+          (s.second_id || "—") +
+          " · " +
+          s.false_hits +
+          " false hits in " +
+          s.hidden_frames +
+          " hidden frames"
+        : s.scenario === "return"
+          ? "Farthest " + cm(s.farthest_m) + " · Home " + cm(s.home_error_m)
+          : spec.group === "Vision"
+            ? s.acquisitions +
+              " lock" +
+              (s.acquisitions === 1 ? "" : "s") +
+              " · " +
+              s.coverage_pct +
+              "% visible"
+            : s.mode === "rover"
+              ? s.path_m.toFixed(2) +
+                " m walked · " +
+                Math.round(s.surveyed_pct) +
+                "% surveyed · " +
+                Math.round(s.turn_pct) +
+                "% turning"
+              : ""
+  $("score").title =
+    s.scenario === "rover"
+      ? s.from_start_m.toFixed(2) +
+        " m from start. Surveyed area counts reachable grid cells crossed by depth rays."
+      : ""
   $("left").textContent = "L " + s.left_N.toFixed(1) + " N"
   $("right").textContent = "R " + s.right_N.toFixed(1) + " N"
   $("tilt").textContent = s.tilt_deg.toFixed(1) + "°"
@@ -193,6 +220,8 @@ async function run(action, mode = frame.state.scenario, delay = frame.state.dela
       action,
       mode,
       delay,
+      seed:
+        mode === "rover" && Number($("layout").value) >= 0 ? Number($("layout").value) : undefined,
       sequence: frame.sequence,
       color: action === "show" ? $("swatch").value.slice(1) : undefined,
     })
@@ -238,7 +267,13 @@ function receive(event) {
     $("boxes").replaceChildren()
     for (const [x, y, d] of next.boxes || []) {
       const box = document.createElementNS("http://www.w3.org/2000/svg", "rect")
-      for (const [k, v] of Object.entries({ x: x - d / 2, y: y - d / 2, width: d, height: d, rx: 5 }))
+      for (const [k, v] of Object.entries({
+        x: x - d / 2,
+        y: y - d / 2,
+        width: d,
+        height: d,
+        rx: 5,
+      }))
         box.setAttribute(k, v)
       $("boxes").append(box)
     }
@@ -267,6 +302,7 @@ async function init() {
   $("sample").onclick = () => run(frame.state.presented ? "hide" : "show")
   $("home").onclick = () => run("home")
   $("record").onclick = () => run(frame.recording ? "stop" : "record")
+  $("layout").onchange = () => run("live")
   $("delay").onchange = (e) => run("live", frame.state.scenario, Number(e.target.value))
   $("more").onclick = () => $("experiments").showModal()
   for (const close of document.querySelectorAll("[data-close]"))

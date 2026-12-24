@@ -9,12 +9,13 @@ from ..firmware import TICK, Command
 from ..media import Cameras
 from ..walking import PERIOD, SETTLE, Gait
 from .explore import MOBILE, Explorer
-from .office import office_sim
+from .office import office_sim, validate_seed
 from .patrol import Patrol
 from .policy import WEIGHTS, Walker
 from .recovery import Recovery
 from .rover import Rover
 from .scenarios import CATALOG, GUIDED
+from .survey import Survey
 from .vision import SAMPLE_COLOR, VISION, Tracker, move_props
 
 WALK = 20 * PERIOD
@@ -53,7 +54,7 @@ class CalibrationBall:
 
 
 class Trial:
-    def __init__(self, mode, networks, *, speed=0.1, delay=20, live=False):
+    def __init__(self, mode, networks, *, speed=0.1, delay=20, live=False, seed=None):
         if (
             mode not in (*MODES, *SCENARIOS)
             or speed not in (0, 0.1, 0.2)
@@ -62,11 +63,17 @@ class Trial:
             raise ValueError("Invalid trial settings")
         if live and mode not in ("observe", *SCENARIOS):
             raise ValueError("Use ball tracking or an office episode for live mode")
+        validate_seed(seed)
+        if seed is not None and mode != "rover":
+            raise ValueError("Floor plans are available in Free roam")
+        self.seed = seed
+        self.survey = None
         self.scenario = mode
         self.challenge = GUIDED[mode]() if mode in GUIDED else None
         if self.challenge:
             mode = "rover"
         self.mode = mode
+        self.visual_mode = "person" if self.scenario == "person" else mode
         self.presented = False
         self.sample_color = SAMPLE_COLOR
         self.live = live
@@ -83,10 +90,12 @@ class Trial:
         self.recovery = None
         self.phase = "Ready"
         self.sim = s = (
-            office_sim(delay=delay, mode=mode)
+            office_sim(delay=delay, mode=self.visual_mode, seed=seed)
             if mode in SCENARIOS
             else bench_sim(targets=True, delay_ms=delay)
         )
+        if self.visual_mode == "rover":
+            self.survey = Survey(seed, s.data.qpos[:2])
         self.eye = Cameras(s)
         self.home = s.controller.target.copy()
         self.start = s.data.qpos[:2].copy()
@@ -101,6 +110,8 @@ class Trial:
             self.explorer = (Rover if mode == "rover" else Explorer)(
                 mode, self.home, self.gait, s.model.camera("head_camera").fovy[0], sim=s
             )
+            if self.scenario == "person":
+                self.explorer.discovery.marker_trial = True
             if mode == "follow":
                 move_props(s, mode, 0)
         elif mode in VISION:
@@ -155,6 +166,8 @@ class Trial:
             if self.mode == "follow":
                 move_props(s, self.mode, k / 100)
             remaining = self.duration - self.tick if self.duration else None
+            if self.survey and self.explorer.tick % 10 == 0:
+                self.survey.observe(s, s.tof())
             self.explorer.step(s, self.eye, remaining)
             self.phase = self.explorer.phase
             if self.challenge:
@@ -175,6 +188,8 @@ class Trial:
                 self.target = self.gait.targets(self.home, k, WALK)
             s.step_targets(self.target)
         self.tick += 1
+        if self.survey:
+            self.survey.update(self)
         self.tilt = float(degrees(np.arccos(np.clip(d.body("trunk").xmat[8], -1, 1))))
         self.peak = max(self.peak, self.tilt)
         lo, hi = s.motors.bounds.T
@@ -239,6 +254,7 @@ class Trial:
         return {
             "model": "v01",
             "mode": self.mode,
+            "visual_mode": self.visual_mode,
             "scenario": self.scenario,
             **(self.challenge.state() if self.challenge else {}),
             "phase": self.phase,
@@ -246,6 +262,11 @@ class Trial:
             "time_s": self.tick / 100,
             "duration_s": self.duration / 100,
             **details,
+            **(
+                {"floor_seed": self.seed if self.seed is not None else -1, **self.survey.state()}
+                if self.survey
+                else {}
+            ),
             "delay_ms": self.delay,
             "forward_m": round(float(-y), 5),
             "left_m": round(float(x), 5),

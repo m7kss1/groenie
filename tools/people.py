@@ -68,6 +68,10 @@ def main():
             label = result.gestures[0][0]
             gesture = label.category_name if label.score > 0.6 else "Hand"
         detections = body.detect(image).detections
+        box = None
+        if len(detections) == 1:
+            b = detections[0].bounding_box
+            box = [b.origin_x / w, b.origin_y / h, b.width / w, b.height / h]
         center = None
         if result.hand_landmarks:
             center = [
@@ -77,7 +81,7 @@ def main():
         elif detections:
             b = detections[0].bounding_box
             center = [(b.origin_x + b.width / 2) / w, (b.origin_y + b.height / 2) / h]
-        return {"person": bool(detections), "gesture": gesture, "center": center}
+        return {"person": bool(detections), "box": box, "gesture": gesture, "center": center}
 
     if len(sys.argv) > 1:
         for f in sys.argv[1:]:

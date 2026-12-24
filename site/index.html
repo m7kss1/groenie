@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Groenie — A robot cat for GroeneAI</title>
-  <meta name="description" content="Rotate Groenie’s MuJoCo model, look inside the 15-joint mechanism, and print the first head assembly. An open-source robot cat for GroeneAI, the ClickHouse coding agent.">
+  <meta name="description" content="Watch Groenie walk through a simulated office, explore the 15-joint design in 3D and download the files for a first test fit.">
   <meta name="theme-color" content="#131312">
-  <meta property="og:image" content="https://m7kss1.github.io/groenie/groenie.png">
+  <meta property="og:image" content="https://m7kss1.github.io/groenie/assembly.jpg">
   <link rel="icon" href="mark.svg">
   <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -26,21 +26,21 @@
     <div class="wrap lead">
       <div class="intro">
         <h1>Meet <em>Groenie.</em></h1>
-        <p>A robot cat for <a href="https://github.com/groeneai">GroeneAI</a>, the coding agent for ClickHouse. A camera sits behind the illuminated eye, a depth sensor hides under the patch, and one tiny servo moves the smile.</p>
+        <p>A robot cat for <a href="https://github.com/groeneai">GroeneAI</a>, the coding agent for ClickHouse. Groenie walks on two legs, maps the room and remembers objects. The glowing eye hides a camera. A depth sensor sits behind the patch.</p>
         <div class="buttons">
-          <a class="button main" href="#simulation">Run the simulation <span aria-hidden="true">↓</span></a>
-          <a class="button" href="#assembly">Build the head</a>
+          <a class="button main" href="#simulation">Run in MuJoCo <span aria-hidden="true">↓</span></a>
+          <a class="button" href="#assembly">Explore the build</a>
         </div>
       </div>
-      <figure class="model" aria-label="Groenie C09 model">
+      <figure class="model" aria-label="Groenie v01 model">
         <div class="scene">
           <img id="portrait" src="portrait.png" alt="Groenie, a green bipedal cat with a lime sprout, a black eye patch and exposed leg joints" width="1000" height="1000">
-          <canvas hidden id="robot" width="720" height="720" tabindex="0" aria-label="Interactive C09 model. Drag or press left and right arrow keys to rotate. Press Home to reset."></canvas>
+          <canvas hidden id="robot" width="720" height="720" tabindex="0" aria-label="Interactive v01 model. Drag or press left and right arrow keys to rotate. Press Home to reset."></canvas>
         </div>
         <figcaption>
-          <span id="hint">Groenie C09 · Blender render</span>
+          <span id="hint">Groenie v01 · Blender render</span>
           <div class="tools" hidden>
-            <button type="button" id="cutaway" aria-pressed="false">Remove shell</button>
+            <button type="button" id="cutaway" aria-pressed="false">Open covers</button>
             <button type="button" id="pause" aria-label="Pause motion" title="Pause motion">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg>
             </button>
@@ -52,46 +52,65 @@
   <div class="specs">
     <dl class="wrap">
       <div><dt>Height</dt><dd>326 mm</dd></div>
-      <div><dt>Estimated mass</dt><dd>1.03 kg</dd></div>
+      <div><dt>Estimated mass</dt><dd>807 g</dd></div>
       <div><dt>Servo joints</dt><dd>15</dd></div>
-      <div><dt>Printed parts</dt><dd>21</dd></div>
+      <div><dt>Printed parts</dt><dd>35</dd></div>
     </dl>
   </div>
   <section class="wrap feature" id="simulation">
     <div class="copy">
       <h2>Run Groenie in MuJoCo</h2>
-      <p>The 3D view above replays a simulated movement. Run the controller locally to try your own. Nudge Groenie, watch the load shift between its feet, or ask it to find the orange ball.</p>
-      <p>The C++ controller runs at 100 Hz. MuJoCo updates the XL330 motor model every 2 ms. Groenie can balance in simulation. Walking is not implemented.</p>
+      <p>The model above replays a walk recorded in MuJoCo. Run the simulator on a CPU to watch Groenie choose a route between desks, inspect objects and find the way back.</p>
+      <p>Switch between the room and the map Groenie builds from depth readings. Try hiding a toy or leading Groenie down the aisle with a pair of bright pink leg markers.</p>
       <a class="more" href="https://github.com/m7kss1/groenie#quick-start">Setup and dependencies <span>↗</span></a>
     </div>
     <div class="code">
       <div class="bar">Linux · Python 3.12 <button id="copy" type="button" hidden>Copy commands</button></div>
       <pre><code id="commands">git clone https://github.com/m7kss1/groenie.git
 cd groenie
-make sim</code></pre>
-      <p>With Git, uv, CMake and the system libraries installed, open <code>http://127.0.0.1:8765</code> after startup.</p>
+make rover</code></pre>
+      <p>The first run downloads the walking and obstacle avoidance models. Open the URL printed in your terminal.</p>
     </div>
+  </section>
+  <section class="wrap" id="route">
+    <h2>Four minutes on the office floor</h2>
+    <p>Scrub through a free roam run. Green shows the distance walked. Blue shows how far Groenie got from the start. Groenie walked 7.61 m in this run and finished 1.68 m from the start.</p>
+    <figure>
+      <div id="trace">
+        <img src="free-roam.svg" alt="The route through the office and a graph of distance over four minutes" width="1180" height="492">
+        <svg id="cursor" viewBox="0 0 1180 492" aria-hidden="true" hidden>
+          <line y1="129" y2="389" stroke="#faff69" stroke-width="2"/>
+          <circle r="9" stroke="#131312" stroke-width="4" fill="#faff69"/>
+        </svg>
+      </div>
+      <figcaption>
+        <output for="time" id="elapsed" aria-live="off"></output>
+        <input aria-label="Simulation time in seconds" id="time" type="range" min="0" max="240" value="240" disabled>
+        <output for="time" id="distance" aria-live="off"></output>
+        <a class="more" href="free-roam.csv" download>CSV ↓</a>
+      </figcaption>
+    </figure>
+    <p>Test another floor with <code>make rover SEED=42</code>. The <a class="more" href="https://github.com/m7kss1/groenie/blob/main/docs/rover.md">test guide ↗</a> covers the layout generator, the 100-run suite and fall recovery.</p>
   </section>
   <section class="wrap feature" id="assembly">
     <div class="copy">
-      <h2>Start with the smile</h2>
-      <p>Check the fit with one XL330 before buying the other fourteen. Print the two small gauges first. Then assemble the jaw on the bench and check that the arm clears the screw heads.</p>
-      <p>The kit includes six 3MF plates for a 220 × 220 mm bed, a vinyl template and a one-page shopping list for the Netherlands. This is an unpowered fit check.</p>
-      <div class="buttons"><a class="button main" href="Groenie-C09-head.zip" download>Download head kit <span>↓</span></a><a class="more" href="assembly.pdf">Read the guide <span>↗</span></a></div>
+      <h2>Check the fit first</h2>
+      <p>Print gauges 90 and 91. Test an insert and a single XL330 servo horn before printing the rest of the body.</p>
+      <p>Groenie v01 is a tethered prototype design. The leg brackets, wiring and moving head still need a physical fit check. Walking has only been tested in simulation.</p>
+      <div class="buttons"><a class="button main" href="Groenie-v01.zip" download>Download build kit <span>↓</span></a><a class="more" href="https://github.com/m7kss1/groenie/blob/main/model/C10/README.md">Assembly guide <span>↗</span></a></div>
     </div>
     <figure class="diagram">
-      <img src="jaw.png" width="1160" height="720" loading="lazy" alt="The dark shutter attaches to the lime arm which pivots on the motor in the green carrier.">
-      <figcaption><span>11 &nbsp; Shutter</span><span>10 &nbsp; Arm</span><span>09 &nbsp; Carrier</span></figcaption>
+      <img src="assembly.jpg" width="2800" height="1234" loading="lazy" alt="The assembled v01 design in three views, with the head and chest covers installed.">
+      <figcaption><span>Three-quarter</span><span>Front</span><span>Rear</span></figcaption>
     </figure>
   </section>
   <section id="files" class="wrap">
     <h2>Design files</h2>
-    <p>Revision C09. The leg frame, wiring and power supply still need physical testing.</p>
     <div class="downloads">
-      <a href="https://github.com/m7kss1/groenie/raw/refs/heads/main/model/C09/GroenieC09.blend"><strong>Blender scene</strong><span>Model and reference hardware</span><small>BLEND ↓</small></a>
-      <a href="https://github.com/m7kss1/groenie/raw/refs/heads/main/model/C09/GroenieC09.step"><strong>CAD assembly</strong><span>21 printed parts in the home pose</span><small>STEP ↓</small></a>
-      <a href="https://github.com/m7kss1/groenie/tree/main/model/C09"><strong>Print library</strong><span>Parts, plates and bill of materials</span><small>STL / 3MF ↗</small></a>
-      <a href="https://github.com/m7kss1/groenie/blob/main/docs/design.md"><strong>Engineering notes</strong><span>Clearances, mass and measured motion in simulation</span><small>DOCS ↗</small></a>
+      <a href="Groenie-v01.glb" download><strong>3D assembly</strong><span>Body, printed covers and reference hardware</span><small>GLB ↓</small></a>
+      <a href="Groenie-v01.zip" download><strong>Build kit</strong><span>Print files, parts list, simulation model and bench firmware</span><small>ZIP ↓</small></a>
+      <a href="https://github.com/m7kss1/groenie/tree/main/hardware"><strong>Bench setup</strong><span>Wiring, motor assignments and test procedure</span><small>DOCS ↗</small></a>
+      <a href="https://github.com/m7kss1/groenie/blob/main/docs/office.md"><strong>Experiment guide</strong><span>Record a run and inspect it in Foxglove</span><small>DOCS ↗</small></a>
     </div>
   </section>
 </main>

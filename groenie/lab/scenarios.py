@@ -19,6 +19,13 @@ CATALOG = {
     "rover": Scenario(
         "Free roam", "Rover", "Explore the office and inspect unfamiliar objects.", isaac=True
     ),
+    "person": Scenario(
+        "Follow a person",
+        "Rover",
+        "Follow the pink leg markers, stop when they disappear and reacquire them.",
+        34,
+        True,
+    ),
     "memory": Scenario(
         "Object memory",
         "Rover",
@@ -160,4 +167,39 @@ class RoundTrip:
         }
 
 
-GUIDED = {"memory": ObjectMemory, "return": RoundTrip}
+class FollowPerson:
+    def __init__(self):
+        self.stage = "Follow"
+        self.distance = self.lost = self.before_gap = self.after_gap = 0
+
+    def before(self, trial):
+        from .pedestrian import move
+
+        t = trial.explorer.tick / 100
+        self.stage = "Follow" if t < 12 else "Out of sight" if t < 15 else "Reacquire"
+        move(trial.sim, t)
+
+    def after(self, trial):
+        self.distance = trial.start[1] - trial.sim.data.qpos[1]
+        following = trial.phase == "Follow person"
+        if self.stage == "Follow":
+            self.before_gap += int(following)
+        elif self.stage == "Out of sight":
+            self.lost += int(trial.phase == "Lost person" and not trial.explorer.speed)
+        else:
+            self.after_gap += int(following)
+
+    def state(self):
+        return {
+            "stage": self.stage,
+            "follow_s": (self.before_gap + self.after_gap) / 100,
+            "lost_stop_s": self.lost / 100,
+        }
+
+    def passed(self):
+        return (
+            self.distance > 0.55 and min(self.before_gap, self.after_gap) > 200 and self.lost >= 290
+        )
+
+
+GUIDED = {"memory": ObjectMemory, "return": RoundTrip, "person": FollowPerson}

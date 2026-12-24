@@ -34,12 +34,15 @@ def network():
     return ort.InferenceSession(data, opts, providers=["CPUExecutionProvider"])
 
 
-def ranges(scan, focal):
+def ranges(scan, focal, rotation=None):
     if scan is None:
         return
     dist = np.ravel(scan)
     valid = np.isfinite(dist) & (dist >= 0.06) & (dist <= 4)
     points = dist[valid, None] * _RAYS[valid] + [0.046, 0.0041, 0.008]
+    if rotation is not None:
+        # A person's bounding box often includes the floor between the shoes.
+        points = points[(points @ rotation.T)[:, 2] > -0.19]
     for x, y, z in points:
         u, v = int(40 - focal * x / (-8 * y)), int(24 - focal * z / (-7.5 * y))
         if 0 <= u < 80 and 0 <= v < 48:
@@ -78,6 +81,21 @@ def masks(image, scan, focal):
                 distance,
                 bool(x == 0 or y == 0 or x + w == 80 or y + h == 48),
             )
+
+
+def marker(image):
+    """High-visibility leggings in the guided trial, measured in the head image."""
+    pixels = cv2.resize(image, (160, 90)).astype(np.int16)
+    r, g, b = pixels.transpose(2, 0, 1)
+    y, x = np.where((r > 130) & (b > 80) & (r > g * 2) & (b > g * 2) & (r > b))
+    if len(x) < 65 or np.ptp(y) < 8:
+        return {}
+    left, top, w, h = cv2.boundingRect(np.column_stack((x, y)).astype(np.int32))
+    return {
+        "person": True,
+        "center": [(left + w / 2) / 160, (top + h / 2) / 90],
+        "box": [left / 160, top / 90, w / 160, h / 90],
+    }
 
 
 class People:
@@ -142,6 +160,10 @@ class Memory(Discovery):
         self.scan = self.rotation = None
         self.people = People()
         self.social = {}
+        self.marker_trial = False
+        self.social_frames = {}
+        self.last_body = -1000
+        self.body_hits = 0
         self.resume_at = self.attend_since = 0
         self.fresh = 0
         self.latest = -1000
@@ -152,9 +174,46 @@ class Memory(Discovery):
         super().close()
         self.people.close()
 
+    def social_observation(self, tick, image):
+        if not (self.people.enabled or self.marker_trial):
+            return {}
+        # The detector runs asynchronously. Pair it with depth from the
+        # exposure, and never count a repeated result as a new observation.
+        self.social_frames[tick] = (self.scan, self.rotation)
+        self.social_frames = {k: v for k, v in self.social_frames.items() if tick - k <= 80}
+        if self.marker_trial:
+            result, seen = marker(image), tick
+        else:
+            result = self.people.observe(tick, image)
+            seen = self.people.seen
+        if seen not in self.social_frames:
+            self.body_hits = 0
+            return {}
+        box = result.get("box")
+        if not box:
+            self.body_hits = 0
+            return {**result, "seen": seen}
+        x, y, w, h = box
+        scan, rotation = self.social_frames[seen]
+        hits = sorted(
+            d
+            for u, v, d in ranges(scan, self.focal, rotation)
+            if x <= (u + 0.5) / 80 <= x + w and y <= (v + 0.5) / 48 <= y + h
+        )
+        near = [d for d in hits if d - hits[0] < 0.23]
+        distance = float(np.median(near)) if len(near) >= 2 else None
+        if seen != self.last_body:
+            consecutive = (
+                seen - self.last_body <= 70 and abs(x + w / 2 - getattr(self, "body_x", 0)) < 0.2
+            )
+            self.body_hits = (self.body_hits + 1 if consecutive else 1) if distance else 0
+            self.last_body = seen
+            self.body_x = x + w / 2
+        return {**result, "seen": seen, "depth": distance, "confirmed": self.body_hits >= 2}
+
     def track(self, tick, image, heading, joints):
         self.latest = tick
-        self.social = self.people.observe(tick, image)
+        self.social = self.social_observation(tick, image)
         self.fresh = 0
         for label, colour, x, y, size, depth, clipped in masks(image, self.scan, self.focal):
             ray = np.array([319.5 - x, -self.focal, 179.5 - y])
@@ -294,6 +353,7 @@ class Memory(Discovery):
         target = self.objects.get(self.goal.target) if self.goal else None
         return {
             **super().state(),
+            "person_range_m": round(self.social.get("depth") or -1, 3),
             "person": self.social.get("person", False),
             "gesture": self.social.get("gesture", ""),
             "people_enabled": self.people.enabled,

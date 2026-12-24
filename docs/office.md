@@ -12,7 +12,7 @@ Use a Linux x86-64 machine with Git, curl, Bash, GNU Make, CMake, a C++ compiler
 make rover
 ```
 
-Open [the console](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch fetches the pinned [Three.js modules](../tools/console_assets.sh) and the Isaac Lab weights. The browser loads assets from the simulation host. The server sends link poses at 25 Hz and camera images at 5 Hz. The local renderer interpolates between poses. Foxglove consumes the same telemetry through a separate WebSocket.
+Open the URL printed by `make rover` in a browser with WebGL2 support. The first launch fetches the pinned [Three.js modules](../tools/console_assets.sh) and the Isaac Lab weights. The browser loads assets from the simulation host. The server sends link poses at 25 Hz and camera images at 5 Hz. The local renderer interpolates between poses. Foxglove consumes the same telemetry through a separate WebSocket.
 
 | Action | Command |
 | --- | --- |
@@ -85,7 +85,9 @@ Run `make office-web` and restart Rover. The **Foxglove** link opens the full cl
 
 The [build script](../tools/build_studio.sh) pins a [mirror of the open-source Foxglove Studio 1.86 code](https://github.com/min-zou/foxglove/tree/a65add813d0c1271a21a023a08fd66252dc9a054) and verifies the source archive, tooling and Git LFS objects. It ships the MPL-2.0 license, a source pointer and the adjusted default sidebar source alongside the client. This is the historical web app with local layouts and panels. Cloud accounts, hosted sharing and the commercial platform are outside this deployment.
 
-Open [Studio alone](http://127.0.0.1:8768/studio), [replay the latest patrol](http://127.0.0.1:8768/replay), download [the layout](http://127.0.0.1:8768/layout.json) or inspect [the JSON report](http://127.0.0.1:8768/report.json). The Foxglove client connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. The separate lab's SDK endpoint stays on port 8767. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
+On the simulation server, `/studio` opens the standalone client and `/replay` loads the latest patrol. Download the layout from `/layout.json` or read the run summary at `/report.json`.
+
+The Foxglove client connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. The separate lab's SDK endpoint stays on port 8767. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
 
 For a persistent Tailnet service, first prepare the robot, motion models and browser assets. The [example user unit](../integrations/groenie-office.service) assumes a checkout at `~/groenie` and uv under `~/.local/bin`.
 

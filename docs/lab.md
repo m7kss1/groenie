@@ -12,7 +12,7 @@ make lab
 make lab TAILNET=1
 ```
 
-Open [the dashboard](http://127.0.0.1:8766/) or use the printed Tailscale URL. Override `LAB_PORT` and `FOXGLOVE_PORT` to change the defaults. The process binds only to loopback and, when requested, the local Tailscale IPv4 address. Anyone who can reach the HTTP port can control this shared simulation and download recordings. Restrict access with your tailnet policy.
+Open the dashboard URL printed by `make lab`. Override `LAB_PORT` and `FOXGLOVE_PORT` to change the defaults. The process binds only to loopback and, when requested, the local Tailscale IPv4 address. Anyone who can reach the HTTP port can control this shared simulation and download recordings. Restrict access with your tailnet policy.
 
 ## Try a run
 
@@ -25,7 +25,7 @@ The walking tests hold HOME for 300 ms, run for 9.6 s and allow 1.5 s to stop. O
 
 ## Inspect in Foxglove
 
-Choose **Open Foxglove** with the [desktop client](https://foxglove.dev/download) installed or create a Foxglove WebSocket connection to `ws://127.0.0.1:8767`. From another tailnet host use the address displayed above the recordings. The [Python SDK](https://docs.foxglove.dev/docs/sdk/guides/instrument-python) provides read-only telemetry. This uses the SDK's current WebSocket protocol. The browser dashboard works independently of the desktop app.
+Choose **Open Foxglove** with the [desktop client](https://foxglove.dev/download) installed or connect to the Foxglove WebSocket URL printed by `make lab`. For remote access, use the Tailscale address shown above the recordings. The [Python SDK](https://docs.foxglove.dev/docs/sdk/guides/instrument-python) provides read-only telemetry. This uses the SDK's current WebSocket protocol. The browser dashboard works independently of the desktop app.
 
 Use **Layout** to download the [panel configuration](../groenie/lab/layout.json) and import it through the Foxglove [layout menu](https://docs.foxglove.dev/docs/visualization/layouts). Drop a downloaded MCAP into the desktop app for offline plots. Native timestamps use a per-run epoch plus integer MuJoCo ticks. The simulation runs at 500 Hz with a 100 Hz controller. Wall-clock rendering delays do not change the recorded physics step.
 

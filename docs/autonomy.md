@@ -6,7 +6,7 @@ The current default for `make nvidia` is [Rover v11](rover.md). Use `make nvidia
 
 ## Run locally
 
-Follow the [Ubuntu setup](../README.md#quick-start). Open [the console](http://127.0.0.1:8768/) after starting one of these commands. Switch experiments from the top bar. **Record** saves the state, camera, contacts, joints and poses to MCAP. **Results** opens the replay.
+After [setup](../README.md#quick-start), run one of the commands below and open the URL printed in the terminal. Switch experiments from the top bar. **Record** saves the state, camera, contacts, joints and poses to MCAP. **Results** opens the replay.
 
 | Command | Experiment |
 | --- | --- |

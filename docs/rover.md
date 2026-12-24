@@ -4,7 +4,7 @@ Groenie explores a small office, looks at nearby objects and tries to recognize 
 
 ## Try it
 
-Run `make rover` with the [Ubuntu prerequisites](../README.md#quick-start) and open [the console](http://127.0.0.1:8768/). Downloaded assets stay under `build/`. The server binds to loopback unless you add `TAILNET=1`. All connected browsers control the same robot. For local Cosmos captions and Nemotron planning, follow the [NVIDIA setup](autonomy.md#nvidia-inference) and start `make nvidia`.
+After [setup](../README.md#quick-start), run `make rover` and open the URL printed in the terminal. Downloaded assets stay under `build/`. The server binds to loopback unless you add `TAILNET=1`. All connected browsers control the same robot. For local Cosmos captions and Nemotron planning, follow the [NVIDIA setup](autonomy.md#nvidia-inference) and start `make nvidia`.
 
 **Follow** tracks the body. Drag to orbit and scroll to zoom. **Room** shows the full office. **Map** shows what Groenie has estimated from its sensors. The map and visual memory reset with each run. The sidebar shows the head camera, current activity, foot loads and servo bus voltage.
 

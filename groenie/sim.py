@@ -5,6 +5,7 @@ from dataclasses import asdict
 import mujoco as mj
 import numpy as np
 
+from .body import FeedbackFrame
 from .firmware import TICK, Command, Controller
 from .model import build_model
 from .servos import DEFAULT_DRIVE, Drive, Motors
@@ -34,6 +35,10 @@ class Simulation:
             or not np.allclose(model.qpos0[self.qaddr], self.controller.target)
         ):
             raise ValueError("MJCF and firmware axis map or HOME disagree")
+        self.home = self.controller.target.copy()
+        self.bounds = model.jnt_range[joints]
+        self.delay_ms = drive.delay_ms if drive else 0
+        self.dofs = model.jnt_dofadr[joints]
         self.motors = Motors(self, drive) if drive is not None else None
         self.watch_contacts = False
         self.on_drive_step = None
@@ -54,6 +59,19 @@ class Simulation:
         self.push_direction = -1
         self._write()
         mj.mj_forward(self.model, self.data)
+
+    def read(self):
+        d = self.data
+        return FeedbackFrame(
+            d.qpos[self.qaddr],
+            d.qvel[self.dofs],
+            d.sensor("gyro").data.copy(),
+            d.sensor("accel").data.copy(),
+            d.sensordata[-2:].copy(),
+        )
+
+    def set_ring(self, rgb):
+        self.controller.ring[:] = rgb
 
     def set_command(self, command, *, restart=True):
         if restart or command.expression != self.command.expression:

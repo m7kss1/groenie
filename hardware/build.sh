@@ -11,4 +11,5 @@ if [[ ${1:-} == --install ]]; then
 fi
 "$cli" compile --jobs 4 --fqbn OpenRB-150:samd:OpenRB-150 --output-dir build/hardware/bench firmware/bench
 "$cli" compile --jobs 4 --fqbn OpenRB-150:samd:OpenRB-150 --output-dir build/hardware/sensors firmware/sensors
+"$cli" compile --jobs 4 --fqbn OpenRB-150:samd:OpenRB-150 --build-property "compiler.cpp.extra_flags=-I$PWD/firmware/sensors" --output-dir build/hardware/body firmware/body
 "$cli" compile --jobs 4 --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=default --output-dir build/hardware/face firmware/face

@@ -25,7 +25,9 @@ help:
 	@echo "make rover-record SCENARIO=memory  Record memory, return or person"
 	@echo "make office-web                Install Foxglove Studio for replay"
 	@echo "make hardware-kit              Build print files and the parts list"
-	@echo "make hardware-fw               Compile the three bench sketches"
+	@echo "make hardware-fw               Compile the four board sketches"
+	@echo "make sil                       Walk through a virtual OpenRB and 15 servos"
+	@echo "make stress [PAIRS=1200]       Test matched builds with and without faults"
 	@echo "make verify                    Run controller, office and browser tests"
 	@echo "See docs/office.md for experiments and docs/autonomy.md for NVIDIA."
 
@@ -97,10 +99,19 @@ office: console-assets twin
 	$(LAB) groenie.lab.studio $(SERVE)
 
 office-record: twin
-	$(LAB) groenie.lab.studio --record $(RUN)
+	$(LAB) groenie.lab.studio --record $(RUN) $(if $(filter 1,$(SIL)),--sil)
 
 office-clip: twin
 	uv run --locked --extra lab --with imageio-ffmpeg==0.6.0 python -m tools.office_clip --scenario $(SCENARIO)
+
+.PHONY: sil stress
+PAIRS ?= 1200
+TRANSFER = $(LAB) groenie.lab.transfer $(if $(SEED),--seed $(SEED))
+sil: rover-models twin
+	$(TRANSFER) --delay $(DELAY) $(if $(REPLAY),--replay $(REPLAY))
+
+stress: rover-models twin
+	$(TRANSFER) --pairs $(PAIRS) --workers $(WORKERS)
 
 isaac-setup nvidia-setup:
 	WORKERS=$(WORKERS) bash tools/nvidia_local.sh $(patsubst nvidia-setup,setup,$@)
@@ -131,7 +142,7 @@ console-test: console-assets twin
 	$(BROWSER) tools.office_browser
 
 rover-test: rover-models twin
-	MUJOCO_GL=egl $(LAB) pytest -q tests/lab/test_rover.py tests/lab/test_exploration.py tests/isaac/test_motion.py tests/test_fixture.py
+	MUJOCO_GL=egl $(LAB) pytest -q tests/lab/test_rover.py tests/lab/test_exploration.py tests/isaac/test_motion.py tests/isaac/test_transfer.py tests/test_fixture.py
 	@status=0; \
 	$(VALIDATE) --rover --output build/office/v07.json || status=1; \
 	$(VALIDATE) --terrain --output build/office/v16.json || status=1; \

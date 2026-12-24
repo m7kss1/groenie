@@ -8,6 +8,7 @@ import mujoco as mj
 import numpy as np
 
 from .. import ROOT
+from ..body import Body
 from .stride import Feedback, bound
 
 CACHE = ROOT / "build" / "isaac"
@@ -50,14 +51,13 @@ def actor(weights, obs, *, navigation=False):
     return x
 
 
-def body_observation(sim, feedback):
-    d = sim.data
+def body_observation(frame, feedback):
     return np.concatenate(
         (
-            TO_ISAAC @ d.sensor("gyro").data,
+            TO_ISAAC @ frame.gyro,
             TO_ISAAC @ -feedback.rotation[6:9],
-            d.qpos[sim.qaddr[ORDER]] - feedback.home[ORDER],
-            d.qvel[sim.motors.dofs[ORDER]],
+            frame.position[ORDER] - feedback.home[ORDER],
+            frame.velocity[ORDER],
         )
     ).astype(np.float32)
 
@@ -141,9 +141,9 @@ class Navigator:
 class NeuralWalk(Feedback):
     """Generate all ten joint setpoints at 100 Hz from sensor data and learned memory."""
 
-    def __init__(self, sim):
-        super().__init__(sim.controller.target)
-        self.sim = sim
+    def __init__(self, body: Body):
+        super().__init__(body.home)
+        self.body = body
         self.base = parameters("velocity")
         self.net = parameters("walk")
         self.head = self.home[11:14].copy()
@@ -156,9 +156,9 @@ class NeuralWalk(Feedback):
 
     def correct_gravity(self):
         """Trim accumulated gyro drift between bouts of autonomous movement."""
-        d = self.sim.data
-        if not self.power and np.linalg.norm(d.sensor("gyro").data) < 0.03:
-            accel = d.sensor("accel").data
+        frame = self.body.read()
+        if not self.power and np.linalg.norm(frame.gyro) < 0.03:
+            accel = frame.accel
             if abs(np.linalg.norm(accel) - 9.81) < 0.1:
                 error = np.cross(accel / 9.81, self.rotation[6:])
                 mj.mju_quatIntegrate(self.attitude, error, 0.05)
@@ -182,9 +182,9 @@ class NeuralWalk(Feedback):
             self.requested_heading = self.heading
         self.steer += 0.04 * (bound(13 * (self.requested_heading - self.heading), 2) - self.steer)
         command = [speed, 0, yaw_rate, 0, down, gaze, 0, 0, 0, 0, 0, 0, 0]
-        obs = np.concatenate((body_observation(self.sim, self), self.previous, command)).astype(
-            np.float32
-        )
+        obs = np.concatenate(
+            (body_observation(self.body.read(), self), self.previous, command)
+        ).astype(np.float32)
         self.observation = obs
         features = actor(self.base, obs)
         w = self.net
@@ -225,6 +225,6 @@ class NeuralWalk(Feedback):
         delta = 0.1 * np.tanh(self.balance * gains)
         q[2:5] += delta
         q[7:10] -= delta
-        limited = np.clip(q, *self.sim.motors.bounds.T)
+        limited = np.clip(q, *self.body.bounds.T)
         self.clipped += int(np.any(limited != q))
         return limited

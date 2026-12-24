@@ -308,12 +308,17 @@ def main():
     parser.add_argument("--seed", type=int, help="Reproducible Free roam floor plan")
     parser.add_argument("--tailnet", action="store_true")
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--sil", action="store_true", help="Record through a simulated OpenRB")
     parser.add_argument("--scenario", choices=(*SCENARIOS, "all"), default="office")
     parser.add_argument("--port", default=8768, type=int)
     parser.add_argument("--delay", default=20, choices=(16, 20, 24), type=int)
     args = parser.parse_args()
     if args.seed is not None and (args.scenario != "rover" or not 0 <= args.seed <= 999999):
         parser.error("--seed requires rover and a number between 0 and 999999")
+    if args.sil and (
+        not args.record or args.scenario not in ("rover", "person", "memory", "return")
+    ):
+        parser.error("--sil requires --record and a Rover scenario")
     lab = Lab(OUTPUT / "runs")
     try:
         if args.record:
@@ -322,10 +327,12 @@ def main():
                 if CATALOG[mode].isaac and args.scenario == "all" and not has_isaac():
                     print(f"Skipping {mode}. Run make isaac-setup to include it.", file=sys.stderr)
                     continue
-                lab.begin(mode, delay=args.delay, seed=args.seed)
+                lab.begin(mode, delay=args.delay, seed=args.seed, sil=args.sil)
                 while lab.writer:
                     lab.advance()
-                if lab.trial.challenge and lab.trial.result != "Pass":
+                if (lab.trial.challenge and lab.trial.result != "Pass") or (
+                    args.sil and lab.trial.result not in ("Pass", "Settled")
+                ):
                     failed.append(mode)
                 print(json.dumps({"id": lab.run_id, **lab.trial.state()}), flush=True)
             (OUTPUT / "office.glb").write_bytes(room_glb(args.seed))

@@ -132,7 +132,7 @@ class Rover(Explorer):
         ranges = self.scan[self.scan > 0]
         self.clearance = float(ranges.min()) if ranges.size else 0.0
         self.near = self.clearance < (0.385 if self.near else 0.325)
-        joints = sim.data.qpos[sim.qaddr]
+        joints = sim.read().position
         mem.rotation = frame(c.rotation, joints)
         mem.scan = self.scan
         g.observe((self.visits.x, self.visits.y), c.heading, mem.rotation, self.scan)
@@ -366,7 +366,7 @@ class Rover(Explorer):
         )
         self.smile += bound(target - self.smile, 0.003)
         q[14] = self.smile
-        c.sim.controller.ring[:] = COLORS[name]
+        c.body.set_ring(COLORS[name])
         return q
 
     def state(self):

@@ -105,13 +105,15 @@ class Foot:
         return False
 
 
-def trial(sim, gait, cycles, on_tick=None):
+def trial(sim, gait, cycles, on_tick=None, *, body=None):
     if cycles < 2:
         raise ValueError("At least two gait cycles are needed")
     if sim.motors is None:
         raise ValueError("Walking trials require the XL330 drive model")
     sim.reset()
-    home = sim.controller.target.copy()
+    if body is None:
+        body = sim
+    home = body.home.copy()
     d = sim.data
     start = d.qpos[:2].copy()
     feet = [Foot(sim, name) for name in ("left", "right")]
@@ -127,7 +129,7 @@ def trial(sim, gait, cycles, on_tick=None):
     for tick in range(-SETTLE, duration + STOP):
         target = gait.targets(home, tick, duration)
         rate = max(rate, float(np.max(np.abs(target - sim.controller.target))) / TICK)
-        sim.step_targets(target)
+        body.step_targets(target)
         if tick == -1:
             start = d.qpos[:2].copy()
         for i, foot in enumerate(feet):

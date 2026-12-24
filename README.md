@@ -47,4 +47,6 @@ make rover-record SCENARIO=return
 make rover-record SCENARIO=person
 ```
 
+For a [firmware test](hardware/transfer.md), run `make sil`. The walking model sends each pose through the OpenRB controller and 15 virtual servos. Add `SIL=1` to any recording command above to try the same path in the office.
+
 [Interactive model](https://m7kss1.github.io/groenie/) · [Experiments and replay](docs/office.md) · [Walking and navigation](docs/rover.md) · [NVIDIA models for vision and planning](docs/autonomy.md#nvidia-inference)

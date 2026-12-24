@@ -21,4 +21,6 @@ On the manual calibration bench, REST keeps a small breath without spontaneous g
 
 To add a gesture, update the expression enum, the switch in `perform`, the Python expression table, MCP input schema and studio controls. Run `make test motion` and restart the studio to load the new library.
 
-A hardware port still needs servo and sensor drivers, calibrated zero offsets, direction and travel limits, power and bus fault handling and independent emergency shutdown. The host library does not flash a board.
+## Walking
+
+The learned walking controller runs on the host. [body/control.cpp](body/control.cpp) handles feedback, arming, travel limits, the watchdog and group transfers to 15 XL330s. The [OpenRB sketch](body/body.ino) uses the same loop as [the software-in-the-loop tests](../hardware/transfer.md). Its calibration table is empty, so the stock build cannot arm. Physical calibration, power distribution, timing and independent shutdown still need bench verification.

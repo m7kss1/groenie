@@ -1,7 +1,6 @@
-"""Sensor protocol and latched shadow controller. No physical actuator transport."""
+"""Sensor packets, calibration and latched input checks."""
 
 import binascii
-import csv
 import struct
 from dataclasses import dataclass
 from math import pi
@@ -90,34 +89,49 @@ class Gate:
         return frame
 
 
+class Sensors:
+    def __init__(self, calibration):
+        self.curves = []
+        self.rotation = np.asarray(calibration["sensor_to_body"], dtype=float)
+        self.bias = np.asarray(calibration["gyro_bias_rad_s"], dtype=float)
+        if (
+            self.rotation.shape != (3, 3)
+            or self.bias.shape != (3,)
+            or not np.isfinite(self.bias).all()
+            or not (
+                np.allclose(self.rotation.T @ self.rotation, np.eye(3), atol=0.001)
+                and np.isclose(np.linalg.det(self.rotation), 1, atol=0.001)
+            )
+        ):
+            raise ValueError("Check mount rotation and gyro offsets")
+        for side in ("left", "right"):
+            curve = np.asarray(calibration[side], dtype=float)
+            if (
+                curve.ndim != 2
+                or curve.shape[1] != 2
+                or len(curve) < 3
+                or not np.isfinite(curve).all()
+                or curve.min() < 0
+                or curve[-1, 0] > 4095
+                or (np.diff(curve, axis=0) <= 0).any()
+                or curve[0, 1] != 0
+            ):
+                raise ValueError("Expected increasing ADC and newton pairs per foot")
+            self.curves.append(curve)
+
+    def convert(self, frame):
+        gyro = self.rotation @ (frame.gyro - self.bias)
+        accel = self.rotation @ frame.accel
+        loads = []
+        for value, curve in zip(frame.adc, self.curves, strict=True):
+            if value > curve[-1, 0]:
+                raise ValueError("Foot load outside calibration")
+            loads.append(float(np.interp(value, curve[:, 0], curve[:, 1])))
+        return gyro, accel, np.asarray(loads)
+
+
 def project(angles, path=ROOT / "hardware/axes.csv"):
     """Read-only check of the target envelope for the 15 calibrated axes."""
-    from .firmware import Controller
+    from .body import Calibration
 
-    controller = Controller()
-    with path.open() as stream:
-        rows = list(csv.DictReader(stream))
-    if [r["firmware_axis"] for r in rows] != controller.names or [
-        int(r["ID"]) for r in rows
-    ] != list(range(1, 16)):
-        raise ValueError("Unexpected servo order")
-    if np.shape(angles) != (15,) or not np.isfinite(angles).all():
-        raise ValueError("Invalid pose")
-    result = []
-    for row, angle, neutral in zip(rows, angles, controller.target, strict=True):
-        if not all(
-            row[k]
-            for k in ("verified_home_ticks", "verified_sign", "verified_low", "verified_high")
-        ):
-            raise ValueError("Missing physical calibration")
-        home, sign, lo, hi = (
-            int(row[k])
-            for k in ("verified_home_ticks", "verified_sign", "verified_low", "verified_high")
-        )
-        if sign not in (-1, 1) or not 0 <= lo <= home <= hi <= 4095:
-            raise ValueError("Invalid calibration")
-        tick = home + round(sign * (angle - neutral) * 2048 / pi)
-        if not lo <= tick <= hi:
-            raise ValueError("Outside calibrated travel")
-        result.append(tick)
-    return result
+    return Calibration.load(path).ticks(angles).tolist()

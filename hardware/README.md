@@ -4,7 +4,7 @@ Start with the [first build guide](first-build.md) and [parts list for the Nethe
 
 The v01 kit uses 15 stock XL330-M288-T envelopes. The [ID map](axes.csv) follows the C++ axis order. The motor numbers in the CAD file are separate zero-based envelope references. The measured tick and direction columns are intentionally blank. Never use a MuJoCo angle as an absolute servo position.
 
-See the [v11 sensor fixture and passive observer](v11.md) for IMU, foot sensing and calibration.
+See the [v11 sensor fixture and passive observer](v11.md) for IMU, foot sensing and calibration. The [full-body controller tests](transfer.md) run on a CPU with simulated motors.
 
 ## Electrical fixture
 

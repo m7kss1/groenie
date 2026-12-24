@@ -6,6 +6,7 @@ from math import cos, pi, sin
 
 import mujoco as mj
 
+from ..model import TEMPLATE
 from ..navigation import choose_turn
 from .advisor import Advisor
 from .discovery import Discovery
@@ -31,17 +32,19 @@ class Visits:
             round((self.y - distance * cos(heading)) / 0.30),
         )
 
-    def advance(self, model, attitude, joints, loads):
+    def advance(self, attitude, joints, loads):
         # Reconstruct the two sole centres relative to a base at the origin.
         # The free base orientation comes from gyro integration, not qpos.
         if self.local is None:
+            model = mj.MjModel.from_xml_path(str(TEMPLATE))
             self.local = mj.MjData(model)
+            self.addresses = model.jnt_qposadr[model.actuator_trnid[:, 0]]
             self.local.qpos[:3] = 0.0
             self.solids = [model.geom(side + "_sole") for side in ("left", "right")]
         d = self.local
         d.qpos[3:7] = attitude
-        d.qpos[7:] = joints
-        mj.mj_kinematics(model, d)
+        d.qpos[self.addresses] = joints
+        mj.mj_kinematics(d.model, d)
         feet = []
         for sole in self.solids:
             i = sole.bodyid[0]
@@ -150,13 +153,11 @@ class Explorer:
                 self.tick,
                 eye.pixels("head_camera"),
                 self.motor.heading,
-                sim.data.qpos[sim.qaddr],
+                sim.read().position,
                 self.clearance,
             )
         if self.tracker:
-            self.tracker.observe(
-                eye.pixels("head_camera"), sim.data.qpos[sim.qaddr], self.tick / 100
-            )
+            self.tracker.observe(eye.pixels("head_camera"), sim.read().position, self.tick / 100)
         if self.advisor:
             self.advisor.update(
                 self.tick,
@@ -253,10 +254,10 @@ class Explorer:
         return "Explore" if self.adaptive else "Walk", speed, rate, gaze, 0.18
 
     def step(self, sim, eye, remaining):
-        d = sim.data
-        left, right = d.sensordata[-2:]
+        sample = sim.read()
+        left, right = sample.loads
         c = self.motor
-        c.sense(d.sensor("gyro").data, left, right)
+        c.sense(sample.gyro, left, right)
         if self.tick % 10 == 0:
             self.observe(sim, eye)
         if remaining is not None and remaining <= 120:
@@ -272,7 +273,7 @@ class Explorer:
         if self.navigator:
             if self.tick % 2 == 0:
                 self.navigator.infer(
-                    body_observation(sim, c),
+                    body_observation(sample, c),
                     self.scan,
                     (self.tick % 10) / 100,
                     self.speed if self.phase in ("Explore", "Approach", "Follow person") else 0.0,
@@ -289,7 +290,7 @@ class Explorer:
         q = self.targets(c, yaw, pitch)
         if c.recovering:
             self.phase = "Balance"
-        self.visits.advance(sim.model, c.attitude, d.qpos[7:], (left, right))
+        self.visits.advance(c.attitude, sample.position, (left, right))
         self.tick += 1
         sim.step_targets(q)
 

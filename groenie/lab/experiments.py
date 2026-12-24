@@ -22,12 +22,12 @@ class Lab:
         self.paused = False
         self.sequence = 0
 
-    def begin(self, mode, *, delay=20, live=False, seed=None):
+    def begin(self, mode, *, delay=20, live=False, seed=None, sil=False):
         if self.writer:
             raise RuntimeError("Wait for the current trial or stop it first")
         if not live and shutil.disk_usage(self.directory).free < RECORD_BYTES:
             raise RuntimeError("Recording requires 1 GB of free disk space")
-        trial = Trial(mode, delay=delay, live=live, seed=seed)
+        trial = Trial(mode, delay=delay, live=live, seed=seed, sil=sil)
         if self.trial:
             self.trial.close()
         self.trial = trial

@@ -6,6 +6,7 @@ import numpy as np
 
 from ..media import Cameras
 from ..model import PROFILE
+from ..sil import Trip, VirtualBoard
 from ..walking import SETTLE, Gait
 from .explore import MOBILE, Explorer
 from .office import office_sim, validate_seed
@@ -20,7 +21,7 @@ SCENARIOS = tuple(CATALOG)
 
 
 class Trial:
-    def __init__(self, mode, *, delay=20, live=False, seed=None):
+    def __init__(self, mode, *, delay=20, live=False, seed=None, sil=False):
         if mode not in SCENARIOS or delay not in (16, 20, 24):
             raise ValueError("Invalid trial settings")
         validate_seed(seed)
@@ -32,6 +33,8 @@ class Trial:
         self.challenge = GUIDED[mode]() if mode in GUIDED else None
         if self.challenge:
             mode = "rover"
+        if sil and (mode != "rover" or live):
+            raise ValueError("SIL requires a recorded Rover scenario")
         self.mode = mode
         self.visual_mode = "person" if self.scenario == "person" else mode
         self.presented = False
@@ -49,6 +52,7 @@ class Trial:
         self.sim = s = office_sim(delay=delay, mode=self.visual_mode, seed=seed)
         if self.visual_mode == "rover":
             self.survey = Survey(seed, s.data.qpos[:2])
+        self.body = VirtualBoard(s) if sil else s
         self.eye = Cameras(s)
         self.home = s.controller.target.copy()
         self.start = s.data.qpos[:2].copy()
@@ -60,7 +64,7 @@ class Trial:
         elif mode in MOBILE:
             s.watch_contacts = True
             self.explorer = (Rover if mode == "rover" else Explorer)(
-                mode, self.home, self.gait, s.model.camera("head_camera").fovy[0], sim=s
+                mode, self.home, self.gait, s.model.camera("head_camera").fovy[0], sim=self.body
             )
             if self.scenario == "person":
                 self.explorer.discovery.marker_trial = True
@@ -73,11 +77,28 @@ class Trial:
             move_props(s, mode, 0)
 
     def close(self):
+        if self.body is not self.sim:
+            self.body.stop()
         if self.explorer:
             self.explorer.close()
         self.eye.close()
 
     def step(self):
+        if self.body is self.sim:
+            return self._step()
+        if self.result:
+            return
+        try:
+            if not self.tick:
+                self.body.arm()
+            self.body.read()
+            self._step()
+        except Trip as exc:
+            self.result = f"Board stopped ({exc})"
+        if self.result:
+            self.body.stop()
+
+    def _step(self):
         s = self.sim
         d = s.data
         k = self.tick - SETTLE
@@ -95,7 +116,7 @@ class Trial:
             s.step_targets(self.tracker.targets())
             self.phase = self.tracker.phase
         elif k < 0:
-            s.step_targets(self.home)
+            self.body.step_targets(self.home)
             self.phase = "Ready"
             self.start = d.qpos[:2].copy()
         elif self.explorer:
@@ -106,7 +127,7 @@ class Trial:
             remaining = self.duration - self.tick if self.duration else None
             if self.survey and self.explorer.tick % 10 == 0:
                 self.survey.observe(s, s.tof())
-            self.explorer.step(s, self.eye, remaining)
+            self.explorer.step(self.body, self.eye, remaining)
             self.phase = self.explorer.phase
             if self.challenge:
                 self.challenge.after(self)
@@ -183,6 +204,15 @@ class Trial:
             "time_s": self.tick / 100,
             "duration_s": self.duration / 100,
             **details,
+            **(
+                {
+                    "sil": True,
+                    "board": self.body.port.fault,
+                    "peak_cycle_us": self.body.port.peak_us,
+                }
+                if self.body is not s
+                else {}
+            ),
             **(
                 {"floor_seed": self.seed if self.seed is not None else -1, **self.survey.state()}
                 if self.survey

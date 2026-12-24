@@ -17,7 +17,7 @@ struct {
     uint8_t bytes[27]{};
     int count = 0;
     void begin(int) {}
-    operator bool() const { return true; }
+    bool dtr() const { return true; }
     int availableForWrite() { return 64; }
     void write(const uint8_t* src, unsigned n) {
         assert(n == sizeof(bytes));

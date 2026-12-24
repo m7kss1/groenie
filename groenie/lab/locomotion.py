@@ -35,9 +35,9 @@ class Locomotion(NeuralWalk):
     moving_turn_limit = 0.05
     moving_speed_limit = 0.078
 
-    def __init__(self, sim, policy=None, *, terrain=False):
-        super().__init__(sim)
-        self.terrain = terrain and sim.motors.config.delay_ms == 24
+    def __init__(self, body, policy=None, *, terrain=False):
+        super().__init__(body)
+        self.terrain = terrain and body.delay_ms == 24
         checkpoint = TERRAIN if self.terrain else CHECKPOINT
         if self.terrain:
             self.moving_speed_limit = 0.076
@@ -116,7 +116,7 @@ class Locomotion(NeuralWalk):
         x, y = self.memory[:2]
         q[11] += self.power * (u * 2 * x * y + v * (y * y - x * x))
         q[13] += self.power * (j * x + k * y)
-        limited = np.clip(q, *self.sim.motors.bounds.T)
+        limited = np.clip(q, *self.body.bounds.T)
         self.clipped += int(np.any(limited != q))
         return limited
 

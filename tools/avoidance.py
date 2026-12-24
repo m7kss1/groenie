@@ -11,8 +11,9 @@ import mujoco as mj
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from groenie.c10 import XML, bench_sim
+from groenie.model import XML
 from groenie.navigation import navigate
+from groenie.sim import bench_sim
 
 
 def main():

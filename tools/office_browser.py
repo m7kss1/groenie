@@ -16,7 +16,7 @@ def serve_local(directory, port):
     from groenie.lab.experiments import Lab
     from groenie.lab.studio import serve
 
-    lab = Lab(Path(directory), networks={})
+    lab = Lab(Path(directory))
     try:
         asyncio.run(
             serve(lab, SimpleNamespace(tailnet=False, port=port, scenario="office", delay=20))

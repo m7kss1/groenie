@@ -9,7 +9,7 @@ from groenie.lab.vision import present
 
 
 def main():
-    lab = Lab(OUTPUT / "runs", networks={})
+    lab = Lab(OUTPUT / "runs")
     try:
         lab.begin("rover", delay=20)
         print(lab.run_id, flush=True)

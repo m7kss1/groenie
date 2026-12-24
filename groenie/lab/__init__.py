@@ -1,1 +1,1 @@
-"""Instrumented v01 MuJoCo experiments, independent of the C09 standing studio."""
+"""MuJoCo experiments, telemetry and the Rover console."""

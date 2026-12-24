@@ -15,7 +15,7 @@ from tools.endurance import Camera
 
 def run(settings):
     seed, delay, seconds, home_at, quick = settings
-    t = Trial("rover", {}, live=True, delay=delay, seed=seed)
+    t = Trial("rover", live=True, delay=delay, seed=seed)
     try:
         if quick:
             t.eye.close()
@@ -26,7 +26,7 @@ def run(settings):
             if home_at and t.tick == home_at * 100:
                 outbound = t.survey.farthest
                 t.explorer.go_home()
-            t.step(None)
+            t.step()
         info = t.state()
         home_error = float(np.linalg.norm(t.sim.data.qpos[:2] - t.start))
         # A fall near the time limit may still be in the get-up sequence.

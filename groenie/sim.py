@@ -6,8 +6,8 @@ import mujoco as mj
 import numpy as np
 
 from .firmware import TICK, Command, Controller
-from .model import PHYSICS, build_model
-from .servos import DEFAULT_DRIVE, Motors
+from .model import build_model
+from .servos import DEFAULT_DRIVE, Drive, Motors
 
 # Centers of 8x8 angular bins. Image right is -X, and row zero is at the top.
 _BINS = (np.arange(8) - 3.5) / 4 * np.tan(np.deg2rad(22.5))
@@ -17,7 +17,7 @@ _WORLD = np.array([1, 1, 0, 0, 0, 0], np.uint8)
 
 
 class Simulation:
-    def __init__(self, *, visual=True, drive=DEFAULT_DRIVE, calibration=True, physics=PHYSICS):
+    def __init__(self, *, visual=True, drive=DEFAULT_DRIVE, calibration=True, physics=None):
         self.controller = Controller()
         self.model = model = build_model(visual=visual, calibration=calibration, physics=physics)
         self.data = mj.MjData(model)
@@ -144,3 +144,12 @@ class Simulation:
             ],
             "tof_m": self.tof().round(4).tolist(),
         }
+
+
+def bench_sim(voltage=5.0, delay_ms=20, visual=False, targets=False):
+    """Flat walking lane with optional camera targets."""
+    return Simulation(
+        visual=visual,
+        calibration=targets,
+        drive=Drive(voltage=voltage, delay_ms=delay_ms),
+    )

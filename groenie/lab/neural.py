@@ -8,7 +8,6 @@ import mujoco as mj
 import numpy as np
 
 from .. import ROOT
-from .policy import TO_DUCK
 from .stride import Feedback, bound
 
 CACHE = ROOT / "build" / "isaac"
@@ -20,6 +19,8 @@ DIGESTS = {
 }
 # Isaac Lab's servo order is left leg, head, right leg. The jaw is independent.
 ORDER = np.r_[0:5, 10:14, 5:10]
+# Convert trunk axes to the forward, left, up frame of the Isaac Lab observations.
+TO_ISAAC = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
 
 
 @lru_cache
@@ -53,8 +54,8 @@ def body_observation(sim, feedback):
     d = sim.data
     return np.concatenate(
         (
-            TO_DUCK @ d.sensor("gyro").data,
-            TO_DUCK @ -feedback.rotation[6:9],
+            TO_ISAAC @ d.sensor("gyro").data,
+            TO_ISAAC @ -feedback.rotation[6:9],
             d.qpos[sim.qaddr[ORDER]] - feedback.home[ORDER],
             d.qvel[sim.motors.dofs[ORDER]],
         )

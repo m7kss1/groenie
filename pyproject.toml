@@ -1,7 +1,7 @@
 [project]
 name = "groenie"
 version = "0.1.0"
-description = "Groenie Pirate • MuJoCo and portable robot controller"
+description = "Groenie biped simulation and hardware tools"
 requires-python = ">=3.11,<3.15"
 dependencies = [
   "httpx>=0.28",
@@ -34,3 +34,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 extend-exclude = ["model/Source"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["lab", "isaac"]

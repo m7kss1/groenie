@@ -11,7 +11,7 @@ def main():
     with Path("build/motion.csv").open() as stream:
         for record in csv.DictReader(stream):
             rows[record["mode"]].append(record)
-    print("## Original prototype · 10 seconds per run")
+    print("## Groenie v01 · stance over 10 seconds")
     print("| Drive | Samples | Minimum foot load | Peak torque | Minimum bus voltage |")
     print("| --- | ---: | ---: | ---: | ---: |")
     for key, name in [

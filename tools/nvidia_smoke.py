@@ -6,7 +6,7 @@ from groenie.lab.trial import Trial
 
 
 def main():
-    trial = Trial("follow", {})
+    trial = Trial("follow")
     try:
         # The target is already in frame. Change only the depth condition
         # to verify that the planner distinguishes the two available skills.
@@ -19,12 +19,12 @@ def main():
     finally:
         trial.close()
 
-    trial = Trial("discover", {})
+    trial = Trial("discover")
     try:
         # Exercise the actual image proposals and open captions. Only this test
         # knows the reference scene. No names or object positions reach Cosmos.
         for _ in range(75):
-            trial.step(None)
+            trial.step()
         image = trial.eye.pixels("head_camera")
         patches = {
             k: crop(image, x, y, size)

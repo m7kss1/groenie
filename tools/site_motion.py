@@ -4,9 +4,9 @@ import gzip
 import json
 
 from groenie import ROOT
-from groenie.c10 import bench_sim
 from groenie.lab.locomotion import Locomotion
 from groenie.lab.rover import COLORS
+from groenie.sim import bench_sim
 from groenie.stream import pose_event
 
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 
-from ..c10 import PROFILE, XML
+from ..model import PROFILE, XML
 from ..servos import Drive
 from ..sim import Simulation
 from ..walking import PERIOD, Gait, trial

@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--scenario", choices=SCENARIOS, default="office")
     parser.add_argument("--seconds", type=int, default=60)
     args = parser.parse_args()
-    trial = Trial(args.scenario, {})
+    trial = Trial(args.scenario)
     name = CATALOG[trial.scenario].title.upper()
     version = trial.state().get("controller", "v01")
     # The renderer mirrors the measured poses. Only the trial steps the physics.
@@ -125,7 +125,7 @@ def main():
                             draw.rounded_rectangle((24, 574, 58 + width, 625), 9, fill="#183530")
                             draw.text((40, 589), line, font=small, fill="white")
                     writer.send(np.asarray(frame).tobytes())
-                trial.step(None)
+                trial.step()
         print(trial.state())
     finally:
         writer.close()

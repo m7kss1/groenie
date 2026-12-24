@@ -1,4 +1,4 @@
-"""Experimental, simulation-only C09 gait and instrumented flat-floor trials."""
+"""Reference gait and instrumented flat-floor trials."""
 
 import json
 from dataclasses import dataclass
@@ -6,16 +6,14 @@ from math import acos, atan2, cos, degrees, hypot, sin, sqrt, tau
 
 import numpy as np
 
-from . import ROOT
 from .firmware import TICK
-
-PROFILE = ROOT / "model/mujoco/walk-c09.json"
+from .model import PROFILE
 
 # One cycle is a left and a right step. Ramp over the first and last half-cycle.
 PERIOD = 48
 SETTLE = 30
 STOP = 75
-# Same C09 sagittal projection as firmware/controller.cpp, in millimeters.
+# Same sagittal projection as firmware/controller.cpp, in millimeters.
 LINK = 42
 Y = 22.366 - 18.3819
 Z = sqrt(LINK**2 - 22.366**2) + sqrt(LINK**2 - 18.3819**2)

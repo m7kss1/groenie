@@ -1,7 +1,7 @@
-<mujoco model="Groenie C09">
+<mujoco model="Groenie kinematic template">
   <!-- HOME frames in Blender axes, metres. Joint pivots and signs adapted from
-       Pollen Robotics microduck_rl (Apache-2.0), see docs/design.md.
-       Jaw travel in C09 is limited to 12 degrees. All inertias and drive constants are provisional. -->
+       Pollen Robotics microduck_rl (Apache-2.0), see model/README.md.
+       Jaw travel is limited to 12 degrees. All inertias and drive constants are provisional. -->
   <compiler angle="radian" autolimits="true"/>
   <option timestep="0.002" integrator="implicitfast" cone="elliptic"/>
   <statistic center="0 0 .155" extent=".42"/>
@@ -121,8 +121,8 @@
               <geom name="ear_l" pos=".046 -.05296 .064" size=".015 .009 .017"/>
               <geom name="ear_r" pos="-.046 -.05296 .064" size=".015 .009 .017"/>
               <site name="imu_head" pos=".004 -.043 .002"/>
-              <site name="tof" pos=".0231 -.0628095 .0240188"/>
-              <camera name="head_camera" pos="-.0229 -.0635095 .0160188" xyaxes="-1 0 0 0 0 1" fovy="54.53644"/>
+              <site name="tof" pos=".0231 -.0600595 .0240188"/>
+              <camera name="head_camera" pos="-.0229 -.0641595 .0160188" xyaxes="-1 0 0 0 0 1" fovy="54.53644"/>
               <body name="jaw" pos=".0401 -.016 .0032">
                 <joint name="mouth" axis="1 0 0" range="0 .20943951" armature=".0001" damping=".007"/>
                 <inertial pos="-0.0088424318 -0.02675434 -0.011757088" mass="0.0066375318" fullinertia="2.0782456e-06 2.13371e-06 3.3449078e-06 -9.2874638e-07 -3.5400358e-07 -6.0593852e-07"/>

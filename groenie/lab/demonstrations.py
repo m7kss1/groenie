@@ -6,14 +6,13 @@ from multiprocessing import Pool
 
 import numpy as np
 
-from groenie.c10 import PROFILE
 from groenie.lab.patrol import office_gait
 from groenie.lab.stride import Stride, weights
+from groenie.model import PROFILE
 from groenie.walking import PERIOD, Gait
 
 from .learn import Course
-from .neural import CACHE, ORDER
-from .policy import TO_DUCK
+from .neural import CACHE, ORDER, TO_ISAAC
 
 
 def sample(seed):
@@ -56,8 +55,8 @@ def sample(seed):
             motor.sense(gyro, *d.sensordata[-2:])
             # Isaac Lab observation, recurrent state, motion request, next state and targets.
             x = np.r_[
-                TO_DUCK @ gyro,
-                TO_DUCK @ -motor.rotation[6:9],
+                TO_ISAAC @ gyro,
+                TO_ISAAC @ -motor.rotation[6:9],
                 d.qpos[s.qaddr[ORDER]] - home[ORDER],
                 d.qvel[s.motors.dofs[ORDER]],
                 off,

@@ -20,7 +20,7 @@ from foxglove.messages import (
     Vector3,
 )
 
-from ..c10 import bench_sim
+from ..sim import bench_sim
 from ..stream import link_meshes
 from .office import FLOOR, Part, office, rgb
 from .vision import SAMPLE_COLOR, props
@@ -77,7 +77,7 @@ def room_glb(seed=None):
 def robot_glbs():
     model = bench_sim(visual=True).model
     parts = defaultdict(list)
-    for i, xyz, normals, faces in link_meshes(model, stl=True):
+    for i, xyz, normals, faces in link_meshes(model):
         frame = model.body(model.geom_bodyid[i]).name
         color = model.geom_rgba[i, :3]
         if model.geom_matid[i] == model.material("signal").id:

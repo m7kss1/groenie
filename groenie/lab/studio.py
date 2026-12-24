@@ -314,7 +314,7 @@ def main():
     args = parser.parse_args()
     if args.seed is not None and (args.scenario != "rover" or not 0 <= args.seed <= 999999):
         parser.error("--seed requires rover and a number between 0 and 999999")
-    lab = Lab(OUTPUT / "runs", networks={})
+    lab = Lab(OUTPUT / "runs")
     try:
         if args.record:
             failed = []

@@ -4,65 +4,25 @@ from math import atan2, degrees
 
 import numpy as np
 
-from ..c10 import PROFILE, bench_sim
-from ..firmware import TICK, Command
 from ..media import Cameras
-from ..walking import PERIOD, SETTLE, Gait
+from ..model import PROFILE
+from ..walking import SETTLE, Gait
 from .explore import MOBILE, Explorer
 from .office import office_sim, validate_seed
 from .patrol import Patrol
-from .policy import WEIGHTS, Walker
 from .recovery import Recovery
 from .rover import Rover
 from .scenarios import CATALOG, GUIDED
 from .survey import Survey
 from .vision import SAMPLE_COLOR, VISION, Tracker, move_props
 
-WALK = 20 * PERIOD
-END = SETTLE + WALK + 150
-MODES = ("observe", "gait", *WEIGHTS)
 SCENARIOS = tuple(CATALOG)
 
 
-class CalibrationBall:
-    """Slide the target on its rail. Only camera measurements can steer the head."""
-
-    def __init__(self, eye):
-        self.eye = eye
-        self.destination = float(eye.sim.model.geom("ball").pos[0])
-        self.bearing = None
-        self.observed_at = -1.0
-        eye.sim.autonomous = False
-
-    def move(self):
-        self.destination *= -1
-
-    def step(self, tick):
-        sim = self.eye.sim
-        x = sim.model.geom("ball").pos[0]
-        if x != self.destination:
-            x += np.clip(self.destination - x, -0.18 * TICK, 0.18 * TICK)
-            for name in ("ball", "stand"):
-                sim.model.geom(name).pos[0] = x
-        if tick % 20 == 0:
-            self.bearing = self.eye.ball_bearing()
-            self.observed_at = sim.data.time
-            if self.bearing is not None:
-                sim.set_command(Command("idle", *self.bearing), restart=False)
-        sim.advance()
-        return "Tracking" if self.bearing is not None else "Lost"
-
-
 class Trial:
-    def __init__(self, mode, networks, *, speed=0.1, delay=20, live=False, seed=None):
-        if (
-            mode not in (*MODES, *SCENARIOS)
-            or speed not in (0, 0.1, 0.2)
-            or delay not in (16, 20, 24)
-        ):
+    def __init__(self, mode, *, delay=20, live=False, seed=None):
+        if mode not in SCENARIOS or delay not in (16, 20, 24):
             raise ValueError("Invalid trial settings")
-        if live and mode not in ("observe", *SCENARIOS):
-            raise ValueError("Use ball tracking or an office episode for live mode")
         validate_seed(seed)
         if seed is not None and mode != "rover":
             raise ValueError("Floor plans are available in Free roam")
@@ -77,31 +37,23 @@ class Trial:
         self.presented = False
         self.sample_color = SAMPLE_COLOR
         self.live = live
-        self.duration = 1200 if mode == "observe" else END
-        if self.scenario in CATALOG:
-            self.duration = CATALOG[self.scenario].seconds * 100
-        if live and self.scenario in ("observe", "rover", "neural"):
+        self.duration = CATALOG[self.scenario].seconds * 100
+        if live and self.scenario in ("rover", "neural"):
             self.duration = 0
-        self.speed = speed if mode in WEIGHTS else 0
         self.delay = delay
         self.tick = self.quiet = self.limits = 0
         self.tilt = self.peak = 0
         self.result = ""
         self.recovery = None
         self.phase = "Ready"
-        self.sim = s = (
-            office_sim(delay=delay, mode=self.visual_mode, seed=seed)
-            if mode in SCENARIOS
-            else bench_sim(targets=True, delay_ms=delay)
-        )
+        self.sim = s = office_sim(delay=delay, mode=self.visual_mode, seed=seed)
         if self.visual_mode == "rover":
             self.survey = Survey(seed, s.data.qpos[:2])
         self.eye = Cameras(s)
         self.home = s.controller.target.copy()
         self.start = s.data.qpos[:2].copy()
-        self.walker = Walker(s, networks[mode]) if mode in WEIGHTS else None
         self.gait = None if mode in ("neural", "rover") else Gait.load(PROFILE)
-        self.ball = self.patrol = self.tracker = self.explorer = None
+        self.patrol = self.tracker = self.explorer = None
         if mode == "office":
             s.watch_contacts = True
             self.patrol = Patrol(self.gait, self.home)
@@ -119,20 +71,13 @@ class Trial:
                 self.home, mode == "select", s.model.camera("head_camera").fovy[0]
             )
             move_props(s, mode, 0)
-        elif mode == "observe":
-            self.ball = CalibrationBall(self.eye)
-        else:
-            # A distant calibration card gives the eye a landmark beyond the test lane.
-            s.model.geom_pos[s.model.geom_group == 1, 1] -= 2.8
-            s.reset()
-            s.autonomous = False
 
     def close(self):
         if self.explorer:
             self.explorer.close()
         self.eye.close()
 
-    def step(self, on_inference):
+    def step(self):
         s = self.sim
         d = s.data
         k = self.tick - SETTLE
@@ -141,10 +86,6 @@ class Trial:
         if self.recovery:
             self.phase = "Get up"
             self.recovery.step(s, self.home)
-        elif self.ball:
-            if not self.live and self.tick in (300, 780):
-                self.ball.move()
-            self.phase = self.ball.step(self.tick)
         elif self.tracker:
             move_props(s, self.mode, self.tick / 100)
             if self.tick % 10 == 0:
@@ -154,10 +95,7 @@ class Trial:
             s.step_targets(self.tracker.targets())
             self.phase = self.tracker.phase
         elif k < 0:
-            if self.walker:
-                s.advance()
-            else:
-                s.step_targets(self.home)
+            s.step_targets(self.home)
             self.phase = "Ready"
             self.start = d.qpos[:2].copy()
         elif self.explorer:
@@ -175,18 +113,6 @@ class Trial:
         elif self.patrol:
             s.step_targets(self.patrol.targets(s, self.duration - self.tick))
             self.phase = self.patrol.phase
-        else:
-            self.phase = "Walking" if k < WALK else "Stopping"
-            if self.walker:
-                speed = self.speed if k < WALK else 0.0
-                if not speed:
-                    self.phase = "Stopping" if self.speed else "Standing"
-                if k % 2 == 0:
-                    self.target = self.walker.infer(speed)
-                    on_inference(self)
-            else:
-                self.target = self.gait.targets(self.home, k, WALK)
-            s.step_targets(self.target)
         self.tick += 1
         if self.survey:
             self.survey.update(self)
@@ -212,7 +138,7 @@ class Trial:
         elif self.tick == self.duration:
             if self.challenge:
                 self.result = "Pass" if self.challenge.passed() and self.quiet >= 15 else "Fail"
-            elif self.ball or self.tracker:
+            elif self.tracker:
                 self.result = "Complete"
             else:
                 self.result = "Settled" if self.quiet >= 15 else "Still moving"
@@ -244,13 +170,8 @@ class Trial:
             details = {**self.focus(), **self.explorer.state()}
             if self.explorer.discovery:
                 details.update(presented=self.presented, sample_color=self.sample_color)
-        elif self.patrol or self.tracker:
-            details = {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
         else:
-            details = {
-                "command_m_s": self.speed if SETTLE <= self.tick < SETTLE + WALK else 0,
-                "request_m_s": self.speed,
-            }
+            details = {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
         return {
             "model": "v01",
             "mode": self.mode,

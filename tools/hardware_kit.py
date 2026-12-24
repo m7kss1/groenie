@@ -7,9 +7,8 @@ from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from groenie import ROOT
-from model.C10.plates import BLANK, FIT, LEG, PLATES, SENSORS
-
-OUT = ROOT / "build/C10"
+from groenie.model import OUT
+from model.v01.plates import BLANK, FIT, LEG, PLATES, SENSORS
 
 
 def bundle():
@@ -58,9 +57,9 @@ def bundle():
         "tools/shadow.py",
         "groenie/fixture.py",
         "tools/rig.py",
-        "model/C10/*.py",
-        "model/C10/*.md",
-        "model/C10/walk.json",
+        "model/v01/*.py",
+        "model/v01/*.md",
+        "model/v01/walk.json",
         "docs/walking.md",
         "groenie/walking.py",
         "groenie/fit_walk.py",
@@ -73,7 +72,7 @@ def bundle():
             "README.md",
             """# Groenie v01
 
-Print 01-Fit.3mf first. Read the [first build guide](hardware/first-build.md) before printing 02-LeftLeg.3mf. Use the [assembly sequence](model/C10/README.md), [fixture wiring](hardware/README.md) and [test record](hardware/acceptance.csv). This is an unpowered fit set and one-axis bench experiment. Walking is simulation only.
+Print 01-Fit.3mf first. Read the [first build guide](hardware/first-build.md) before printing 02-LeftLeg.3mf. Use the [assembly sequence](model/v01/README.md), [fixture wiring](hardware/README.md) and [test record](hardware/acceptance.csv). This is an unpowered fit set and one-axis bench experiment. Walking is simulation only.
 
 Open Groenie-v01.glb for the assembly, parts.csv for print quantities and STL for millimeter-scale parts. Keep the rig folder next to groenie-visual.xml. The firmware source is included without preflashed settings. Build from the [main branch](https://github.com/m7kss1/groenie/tree/main).
 """,

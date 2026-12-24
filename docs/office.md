@@ -32,7 +32,7 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 | Object memory | `memory` | 30 s | Check the tracking ID before and after a 6 s absence. |
 | Follow a person | `person` | 34 s | Track pink leg markers, stop for a three-second absence and resume following. |
 | Round trip | `return` | 150 s | Compare actual displacement and the final distance from the start. |
-| Autonomy | `neural` | Continuous live, 60 s recorded | Use `make nvidia SCENARIO=neural` for v06 or `make isaac-setup neural` for walking and obstacle avoidance alone. |
+| Autonomy | `neural` | Continuous live, 60 s recorded | Use `make nvidia SCENARIO=neural` for v06 or `make rover SCENARIO=neural` for walking and obstacle avoidance alone. |
 | Discover | `discover` | 60 s | Start with `make nvidia SCENARIO=discover`. Show an object of your chosen colour and watch the robot select targets from visual memory. |
 | Explore | `explore` | 60 s | v04 estimates visited cells, surveys the room and chooses turns. |
 | Approach | `follow` | 60 s | v04 approaches a moving ball, stops, searches and resumes exploration. |
@@ -51,7 +51,7 @@ Follow ball, Occlusion and Pick blue keep Groenie standing. The objects follow s
 
 [Office geometry](../groenie/lab/office.py) supplies both MuJoCo and the exported GLB. The room has eight desks, office chairs, a lounge, a meeting table, plants and low cutaway perimeter walls. Furniture is fixed. MuJoCo handles contacts, camera projection and 64 ideal range rays. Decorative details can be visible without adding collision volume. The 16 moving CAD links are embedded in MCAP and attached to live body transforms.
 
-The v01 profile uses the XL330 simulation with delay, voltage and torque limits. [Patrol](../groenie/lab/patrol.py) retimes foot lift and lateral weight transfer for forward walking and retains the calibrated turning gait. The head tips down during walking to see low obstacles. A range under 35 cm initiates braking. The robot rechecks after turning. A furniture contact at any physics substep or a balance limit ends the trial. The path overlay is for evaluation. The controller does not plan from a map. The original v01 baseline and the Pollen ONNX experiments remain available in the [policy lab](lab.md).
+The v01 profile uses the XL330 simulation with delay, voltage and torque limits. [Patrol](../groenie/lab/patrol.py) retimes foot lift and lateral weight transfer for forward walking and retains the calibrated turning gait. The head tips down during walking to see low obstacles. A range under 35 cm initiates braking. The robot rechecks after turning. A furniture contact at any physics substep or a balance limit ends the trial. The path overlay is for evaluation. The controller does not plan from a map. Run [the reference walk](walking.md) for a straight-line comparison.
 
 | Data | Rate |
 | --- | ---: |
@@ -72,7 +72,7 @@ make office-test
 make office-browser
 ```
 
-* `make neural-test` runs the v06 checkpoints and adds a v06 column to the walking results. Run `make isaac-setup` first.
+* `make neural-test` runs the v06 checkpoints and adds a v06 column to the walking results. Missing weights download on the first run.
 * `make test` runs controller tests, lint, formatting and Python checks.
 * `make office-test` tests all three delays in a furnished scene, forces a collision to check the stop condition, tests tracking and recovery from rendered images, validates MCAP range requests and exercises WebSocket subscriptions. It also compares the baseline and office gait. Outputs are `build/office/tests.xml` and `build/office/benchmark.json`.
 * `make office-browser` uses headless Chromium and a separate loopback simulation with temporary recordings. It checks Studio panels, switching targets, recording and opening the replay.
@@ -88,12 +88,12 @@ The [build script](../tools/build_studio.sh) pins a [mirror of the open-source F
 
 On the simulation server, `/studio` opens the standalone client and `/replay` loads the latest patrol. Download the layout from `/layout.json` or read the run summary at `/report.json`.
 
-The Foxglove client connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. The separate lab's SDK endpoint stays on port 8767. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
+The Foxglove client connects through the read-only [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) at `/ws`. Each connected client receives cached topic values on subscription. Slow live clients can skip frames. Use MCAP for exact sample timing.
 
 For a persistent Tailnet service, first prepare the robot, motion models and browser assets. The [example user unit](../integrations/groenie-office.service) assumes a checkout at `~/groenie` and uv under `~/.local/bin`.
 
 ```sh
-make hardware-model rover-models console-assets
+make twin rover-models console-assets
 # Optional Foxglove client and baseline gait report
 make office-web office-benchmark
 UV_PROJECT_ENVIRONMENT=build/lab/venv uv sync --locked --extra lab

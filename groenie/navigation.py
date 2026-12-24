@@ -5,8 +5,9 @@ from math import degrees
 
 import numpy as np
 
-from .c10 import PROFILE, bench_sim
 from .firmware import TICK
+from .model import PROFILE
+from .sim import bench_sim
 from .walking import PERIOD, SETTLE, STOP, Gait
 
 

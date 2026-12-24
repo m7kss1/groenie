@@ -2,7 +2,7 @@ name: Groenie CI
 run-name: "${{ github.event_name == 'pull_request' && github.event.pull_request.title || github.event.head_commit.message || 'Manual verification' }}"
 on:
   push:
-    branches: [main, feature/walking, feature/v04-autonomy]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -62,38 +62,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  clearance:
-    name: CAD and jaw clearance
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-      - name: Check C09 against hardware envelopes and motion samples
-        run: |
-          make fit | tee "$RUNNER_TEMP/fit.log"
-          echo "## C09 mechanical fit" >> "$GITHUB_STEP_SUMMARY"
-          sed -n 's/^Clear /- Clear /p' "$RUNNER_TEMP/fit.log" >> "$GITHUB_STEP_SUMMARY"
-        shell: bash
-
-      - name: Validate v01 hardware, gait and autonomous stop
-        run: make hardware-kit
-      - name: Save v01 fit kit and instrumented walk
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: groenie-v01
-          path: |
-            build/Groenie-v01.zip
-            build/Groenie-first-build.zip
-          retention-days: 14
-          if-no-files-found: error
-
   site:
-    name: 3D preview and print kit
+    name: Hardware and GitHub Pages
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -103,15 +73,18 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: Build the motion replay and check it in Chrome
-        run: make site-check
+      - name: Build and verify the robot, print kit and 3D preview
+        run: |
+          make site-check | tee "$RUNNER_TEMP/kit.log"
+          sed -n 's/^Clear /- Clear /p' "$RUNNER_TEMP/kit.log" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Summarize the build
         run: |
           echo "## Web preview" >> "$GITHUB_STEP_SUMMARY"
           echo "Chrome verified rotation controls, shell removal, five viewport sizes, route playback and the v01 download." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: groenie-pages-kit
+          name: groenie-v01
           path: |
             build/Groenie-v01.zip
             build/Groenie-first-build.zip
@@ -124,7 +97,7 @@ jobs:
 
   deploy:
     name: Publish GitHub Pages
-    needs: [simulation, clearance, site]
+    needs: [simulation, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

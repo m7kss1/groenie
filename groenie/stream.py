@@ -60,7 +60,7 @@ def stl_normals(xyz, faces):
     return xyz[faces.ravel()[keep]], corners[keep], indices.reshape(-1, 3)
 
 
-def link_meshes(model, *, stl=False):
+def link_meshes(model):
     """Yield the same link-local CAD geometry for WebGL and Foxglove."""
     rotation = np.empty(9)
     for i in np.flatnonzero(model.geom_group == 2):
@@ -76,18 +76,17 @@ def link_meshes(model, *, stl=False):
         normals = model.mesh_normal[normal_start : normal_start + n] @ rot.T
 
         xyz, normals, faces = simplify(xyz, normals, faces)
-        if stl:
-            xyz, normals, faces = stl_normals(xyz, faces)
+        xyz, normals, faces = stl_normals(xyz, faces)
         yield i, xyz, normals, faces
 
 
-def mesh_packet(model, *, stl=False):
+def mesh_packet(model):
     """Bake the visual geoms into link-local buffers once, including CAD normals."""
     chunks = []
     triangles = []
     base = 0
     signal = model.material("signal").id
-    for i, xyz, normals, faces in link_meshes(model, stl=stl):
+    for i, xyz, normals, faces in link_meshes(model):
         n = len(xyz)
         # Stride 16. Positions in 10 μm units, signed normals, sRGB, bone and LED.
         vertices = np.zeros((n, 16), dtype=np.uint8)

@@ -183,8 +183,9 @@ Pose perform(GroenieState &s, const GroenieInput &in) {
             break;
         }
     }
-    // React to an unexpected unloading of either foot, regardless of the source.
-    if (std::abs(in.load_delta) > 6.6f && s.startle_age > 1.1f) {
+    // A lateral push transfers most of the v01 weight onto one foot.
+    constexpr float startle_load = (2.f / 3.f) * 0.807f * 9.81f;
+    if (std::abs(in.load_delta) > startle_load && s.startle_age > 1.1f) {
         s.startle_age = 0;
         s.startle_side = in.load_delta > 0 ? 1.f : -1.f;
     }

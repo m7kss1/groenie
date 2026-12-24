@@ -47,7 +47,7 @@ def main():
         parser.error("Use a positive duration and request a return during the trial")
     if args.output:
         args.output.parent.mkdir(exist_ok=True, parents=True)
-    t = Trial("rover", {}, delay=args.delay, live=True, seed=args.seed)
+    t = Trial("rover", delay=args.delay, live=True, seed=args.seed)
     if args.fast_camera:
         t.eye.close()
         t.eye = Camera(t.sim)
@@ -64,7 +64,7 @@ def main():
                 present(t.sim, t.presented, "0ed18a")
             if args.home_at and t.tick == args.home_at * 100:
                 t.explorer.go_home()
-            t.step(None)
+            t.step()
             phases[t.phase] += 1
             if t.tick % 100 == 0:
                 pos = t.sim.data.qpos[:2].copy()

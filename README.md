@@ -2,9 +2,9 @@
 
 Groenie is a two-legged robot cat and the mascot of [GroeneAI](https://github.com/groeneai), a coding agent for ClickHouse. A camera behind the glowing eye tracks objects. A depth sensor behind the eye patch measures the distance to obstacles.
 
-[![Groenie in three-quarter, front and rear views with both covers fitted](docs/assembly.jpg)](model/C10/README.md)
+[![Groenie in three-quarter, front and rear views with both covers fitted](docs/assembly.jpg)](model/v01/README.md)
 
-The [robot](model/C10/README.md) stands 33 cm tall and uses [15 servos](hardware/axes.csv). Walking is tested in MuJoCo, a physics simulator. The [first build](hardware/first-build.md) starts with one servo and a printed left leg.
+The [robot](model/v01/README.md) stands 33 cm tall and uses [15 servos](hardware/axes.csv). Walking is tested in MuJoCo, a physics simulator. The [first build](hardware/first-build.md) starts with one servo and a printed left leg.
 
 ## Quick start
 

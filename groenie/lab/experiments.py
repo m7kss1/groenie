@@ -5,32 +5,29 @@ import shutil
 from datetime import UTC, datetime
 
 import foxglove as fg
+from mcap.writer import MCAP0_MAGIC
 
-from .. import ROOT
-from .policy import WEIGHTS, session
 from .telemetry import Stream
 from .trial import Trial
 
-RUNS = ROOT / "build/lab/runs"
 RECORD_BYTES = 1_000_000_000
 
 
 class Lab:
-    def __init__(self, directory=RUNS, networks=None):
+    def __init__(self, directory):
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=True)
-        self.networks = networks if networks is not None else {k: session(k) for k in WEIGHTS}
         self.stream = Stream()
         self.writer = self.trial = self.view = None
         self.paused = False
         self.sequence = 0
 
-    def begin(self, mode="observe", speed=0.1, delay=20, *, live=False, seed=None):
+    def begin(self, mode, *, delay=20, live=False, seed=None):
         if self.writer:
             raise RuntimeError("Wait for the current trial or stop it first")
         if not live and shutil.disk_usage(self.directory).free < RECORD_BYTES:
             raise RuntimeError("Recording requires 1 GB of free disk space")
-        trial = Trial(mode, self.networks, speed=speed, delay=delay, live=live, seed=seed)
+        trial = Trial(mode, delay=delay, live=live, seed=seed)
         if self.trial:
             self.trial.close()
         self.trial = trial
@@ -47,7 +44,7 @@ class Lab:
         trial = self.trial
         if self.paused or trial.result:
             return
-        trial.step(self.stream.policy)
+        trial.step()
         if trial.result:
             self.finish(trial.result)
         elif trial.tick % 2 == 0:
@@ -63,6 +60,12 @@ class Lab:
         if self.writer:
             self.writer.close()
             self.writer = None
+            # The SDK may only log a disk error. A complete MCAP ends with a second magic.
+            with self.partial.open("rb") as recording:
+                size = recording.seek(0, 2)
+                recording.seek(max(0, size - len(MCAP0_MAGIC)))
+                if size <= len(MCAP0_MAGIC) or recording.read() != MCAP0_MAGIC:
+                    raise RuntimeError("Incomplete MCAP recording. Check disk space and quota.")
             self.partial.rename(self.partial.with_suffix(".mcap"))
             self.partial.with_suffix(".json").write_text(
                 json.dumps({"id": self.run_id, **trial.state()}, indent=2) + "\n"

@@ -13,7 +13,7 @@ from groenie.sim import Simulation
 
 @pytest.fixture
 def sim():
-    return Simulation(visual=False)
+    return Simulation(visual=False, drive=Drive(plastic_only=False))
 
 
 def test_torque_mode_and_telemetry(sim):

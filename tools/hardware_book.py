@@ -5,8 +5,8 @@ import csv
 import xlsxwriter
 
 from groenie import ROOT
+from groenie.model import OUT
 
-OUT = ROOT / "build/C10"
 HW = ROOT / "hardware"
 
 

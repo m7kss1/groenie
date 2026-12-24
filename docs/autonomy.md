@@ -10,8 +10,8 @@ After [setup](../README.md#quick-start), run one of the commands below and open 
 
 | Command | Experiment |
 | --- | --- |
-| `make explore` | v04 explores the room and pauses to look around. |
-| `make explore SCENARIO=follow` | v04 approaches an orange ball, stops to watch it, searches when it leaves and continues exploring. |
+| `make office SCENARIO=explore` | v04 explores the room and pauses to look around. |
+| `make office SCENARIO=follow` | v04 approaches an orange ball, stops to watch it, searches when it leaves and continues exploring. |
 | `make office SCENARIO=v03` | v03 runs the trained balance corrections and ankle reflex. |
 | `make office SCENARIO=v02` | v02 uses feedback control alone. |
 | `make office` | v01 runs the original patrol for comparison. |
@@ -23,7 +23,7 @@ The commands above need no model servers. Add `TAILNET=1` to share a simulation 
 In **More tests**, **Autonomy** keeps exploring until the operator changes scenarios or a balance or contact limit ends the run. Studio starts another simulated run after a limit. **Record** starts a fresh 60 s trial with a stop at the end. Use **Show object** to offer the camera a new object.
 
 * `make isaac-setup` downloads two NVIDIA Isaac Lab 6.2 MicroDuck checkpoints. [The importer](../tools/isaac_models.py) checks their SHA-256 digests and extracts the inference tensors into `build/isaac`. It uses CPU PyTorch once. [The runtime](../groenie/lab/neural.py) checks the converted weights and runs the networks with NumPy. Missing or modified weights prevent the scenario from starting.
-* `make neural` uses both motion models without visual naming or target selection. For the full system use [NVIDIA inference](#nvidia-inference) below.
+* `make rover SCENARIO=neural` uses both motion models without visual naming or target selection. For the full system use [NVIDIA inference](#nvidia-inference) below.
 * `make neural-test WORKERS=8` tests turns, mirrored obstacles, a full office recording interval and the 77 walking trials. It writes `build/office/v06.json`. Results in Studio includes both this file and the earlier balance report.
 
 ### How it moves
@@ -67,7 +67,7 @@ export GROENIE_VLM_MODEL=cosmos3-edge-int4
 export GROENIE_PLANNER_URL=http://127.0.0.1:18080/v1
 export GROENIE_PLANNER_MODEL=nemotron-e2b
 make isaac-setup
-GROENIE_NVIDIA=1 make neural
+GROENIE_NVIDIA=1 make rover SCENARIO=neural
 ```
 
 ## Discover · v05
@@ -87,33 +87,12 @@ This is short-term visual memory. Similar colours can be confused, and furniture
 
 The v02 controller integrates the body gyro from the upright start, checks sole loads, ramps stride amplitude and uses unequal left and right strides to steer. The head counter-rotates with the gait. Sustained loss of support requests a stop. A balance limit ends the simulation. The robot cannot get back up on its own.
 
-v03 adds a 30-weight tanh policy trained by augmented random search. Ten observations include orientation, angular velocity, sole load asymmetry, stride phase, commands and loss of support. Three bounded residuals adjust hip pitch, ankle pitch and hip roll. A separate ankle response compensates for large pitch disturbances. The Pollen ONNX policies remain available in the [lab](lab.md) for comparison.
+v03 adds a 30-weight tanh policy trained by augmented random search. Ten observations include orientation, angular velocity, sole load asymmetry, stride phase, commands and loss of support. Three bounded residuals adjust hip pitch, ankle pitch and hip roll. A separate ankle response compensates for large pitch disturbances.
 
 v04 integrates stance-foot displacement from joint encoders, gyro orientation and sole contact in 30 cm cells. Its short-term map resets every 60 s. Local turns favour less visited cells. Odometry drifts with slip. In Approach, the ball follows a scripted trajectory. A 10 Hz RGB tracker steers the head and the 8×8 range sensor limits forward motion. A missing target triggers a brief search. Target colours, poses and lighting are controlled. General object recognition, long-term mapping and real-world navigation remain unverified.
 
 ## Walking tests
 
-```sh
-make balance-train WORKERS=8
-make balance-test WORKERS=8
-make office-test
-make office-browser
-```
+`make balance-test` evaluates v01–v03 on 77 courses each and writes `build/office/validation.json`. `make neural-test` repeats the same courses with v06. See [walking measurements](rover.md#walking-measurements) for pass criteria, current results and known failures.
 
-Training starts with zero residuals and varies head mass, supply, latency, friction, contact softness, transverse strips and lateral pushes. Paired perturbations use the same environment. Reward includes progress, alternating steps, drift, heading, tilt, impact, energy, flight time and abrupt changes in commands. The camera oscillation used for training is stronger than the final deployed correction. The ankle reflex is enabled after training. The selected [checkpoint](../model/v03/balance.json) came from iteration 19 of 24 with seed 42. A new run writes `build/office/candidate.json` and leaves the deployed checkpoint untouched.
-
-`make balance-test` compares the deployed controllers in 231 runs and writes `build/office/validation.json`. Open **Results** in Studio to compare the pass counts. Each command lasts 9.6 s plus settling. A pass requires a stable stop, over 80 cm of forward progress, under 15 cm of lateral drift and less than 15° of heading error. This catches robots that merely stop against a strip.
-
-| Condition | v01 | v02 | v03 | v06 |
-| --- | ---: | ---: | ---: | ---: |
-| Level, 16 / 20 / 24 ms | 3/3 | 3/3 | 3/3 | 3/3 |
-| Lateral push at 12 gait phases | 7/12 | 6/12 | 9/12 | 12/12 |
-| 3 mm strip, development positions | 1/10 | 1/10 | 8/10 | 8/10 |
-| 5 mm strip, development positions | 0/10 | 0/10 | 3/10 | 5/10 |
-| 3 mm strip, new random configurations | 3/12 | 2/12 | 9/12 | 11/12 |
-| 5 mm strip, new random configurations | 1/12 | 0/12 | 2/12 | 6/12 |
-| All conditions, including changes in friction, mass, contact softness and voltage | 32/77 | 30/77 | 51/77 | 63/77 |
-
-The independent configurations vary strip position, head mass, voltage, delay and friction with seed 20261223. At 20 ms on level ground, v03 travelled 1.027 m with 13.5 mm lateral drift versus 1.017 m and 5.6 mm for v01. Head tilt variation fell from 3.65° to 2.50° using the small-angle estimate from the head rotation matrix. The 5 mm strip remains unreliable. All results are simulated.
-
-On the straight walking benchmark at 0.106 m/s and 20 ms, v06 travelled 1.009 m with 34 mm of lateral drift, 1.4° of heading error and 4.13° of head tilt variation. Head stability is worse than v03. The v06 controller passed 63 of 77 cases, with seven falls. The 5 mm strips remain difficult at 11 passes out of 22. These are development benchmarks used to compare candidates. They do not predict physical reliability.
+To reproduce the v03 training run, use `make balance-train WORKERS=8`. Training varies head mass, voltage, delay, friction, contact softness, floor strips and lateral pushes. The [deployed checkpoint](../model/v03/balance.json) came from iteration 19 of 24 with seed 42. A new run writes `build/office/candidate.json`.

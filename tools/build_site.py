@@ -5,7 +5,8 @@ import json
 import shutil
 from pathlib import Path
 
-from groenie.c10 import bench_sim
+from groenie.model import OUT as BUILD
+from groenie.sim import bench_sim
 from groenie.stream import mesh_packet
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,11 +22,11 @@ def build():
         shutil.copyfile(ROOT / "docs" / name, OUT / name)
     for archive in ("Groenie-v01.zip", "Groenie-first-build.zip"):
         shutil.copyfile(ROOT / "build" / archive, OUT / archive)
-    shutil.copyfile(ROOT / "build/C10/Groenie-v01.glb", OUT / "Groenie-v01.glb")
+    shutil.copyfile(BUILD / "Groenie-v01.glb", OUT / "Groenie-v01.glb")
     # Keep the model downloads and training dependencies out of the Pages job.
     # Run make site-motion to refresh the recorded poses with the Isaac actors.
     sim = bench_sim(visual=True)
-    (OUT / "mesh.bin.gz").write_bytes(mesh_packet(sim.model, stl=True))
+    (OUT / "mesh.bin.gz").write_bytes(mesh_packet(sim.model))
     clip = OUT / "motion.json.gz"
     data = gzip.decompress(clip.read_bytes())
     frames = json.loads(data)

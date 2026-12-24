@@ -30,11 +30,9 @@ from mcap_protobuf.decoder import DecoderFactory
 from .. import ROOT
 from .neural import DIGESTS
 from .perception import DIGEST as MASK_DIGEST
-from .policy import REVISION, WEIGHTS
 
 EYE = "/groenie/eye"
 VIEW = "/groenie/view"
-STATE = "/groenie/state"
 
 
 @lru_cache(maxsize=2)
@@ -60,7 +58,7 @@ def schema(value):
     return {"type": "string" if isinstance(value, str) else "number"}
 
 
-def transforms(sim, stamp, office=False, *, mobile=False):
+def transforms(sim, stamp, *, mobile=False):
     links = []
     for i in range(1, sim.model.nbody):
         x, y, z = sim.data.xpos[i]
@@ -74,24 +72,23 @@ def transforms(sim, stamp, office=False, *, mobile=False):
                 rotation=Quaternion(w=w, x=a, y=b, z=c),
             )
         )
-    if office:
-        # Frame the presentation area until the robot walks away, then
-        # smoothly follow the trunk. This affects the spectator camera only.
-        center = sim.data.body("trunk").xpos
-        wide = float(sim.model.nmocap > 0)
-        if mobile:
-            wide *= np.clip((0.83 - np.linalg.norm(center[:2])) / 0.36, 0.0, 1.0)
-        x, y, z = center + wide * (np.array([0.34, -0.36, 0.367]) - center)
-        angle = 0.41 * wide
-        links.append(
-            FrameTransform(
-                timestamp=stamp,
-                parent_frame_id="world",
-                child_frame_id="inspection",
-                translation=Vector3(x=x, y=y, z=z),
-                rotation=Quaternion(w=np.cos(angle), z=np.sin(angle)),
-            )
+    # Frame the presentation area until the robot walks away, then
+    # smoothly follow the trunk. This affects the spectator camera only.
+    center = sim.data.body("trunk").xpos
+    wide = float(sim.model.nmocap > 0)
+    if mobile:
+        wide *= np.clip((0.83 - np.linalg.norm(center[:2])) / 0.36, 0.0, 1.0)
+    x, y, z = center + wide * (np.array([0.34, -0.36, 0.367]) - center)
+    angle = 0.41 * wide
+    links.append(
+        FrameTransform(
+            timestamp=stamp,
+            parent_frame_id="world",
+            child_frame_id="inspection",
+            translation=Vector3(x=x, y=y, z=z),
+            rotation=Quaternion(w=np.cos(angle), z=np.sin(angle)),
         )
+    )
     return FrameTransforms(transforms=links)
 
 
@@ -105,11 +102,6 @@ class Stream:
         self.depth = RawImageChannel("/groenie/depth", context=self.context)
         self.tf = FrameTransformsChannel("/groenie/tf", context=self.context)
         self.epoch = self.last = 0
-
-    def serve(self, host, port):
-        return fg.start_server(
-            host=host, port=port, name="Groenie v01", capabilities=[], context=self.context
-        )
 
     def start(self):
         self.epoch = max(self.last + 10_000_000, time.time_ns())
@@ -138,18 +130,6 @@ class Stream:
         getattr(self, name).log(obj, log_time=t)
         if self.sink:
             self.sink(name, obj, t)
-
-    def policy(self, trial):
-        walker = trial.walker
-        self.send(
-            "policy",
-            {
-                "network": trial.mode,
-                "observation": walker.obs.tolist(),
-                "action_rad": dict(zip(walker.names, walker.action.tolist(), strict=True)),
-            },
-            self.clock(trial),
-        )
 
     def publish(self, trial, run_id):
         """Emit state at 50 Hz, link transforms at 25 Hz and optical data at 5 Hz."""
@@ -227,9 +207,8 @@ class Stream:
         if tick % 4 and not trial.result:
             return None
         stamp = Timestamp(*divmod(t, 1_000_000_000))
-        office = trial.patrol is not None or trial.tracker is not None or trial.explorer is not None
-        self.message("tf", transforms(sim, stamp, office, mobile=trial.explorer is not None), t)
-        if office and tick % 20 == 0:
+        self.message("tf", transforms(sim, stamp, mobile=trial.explorer is not None), t)
+        if tick % 20 == 0:
             from .scene import scene, trail
 
             if self.scene is None:
@@ -243,26 +222,12 @@ class Stream:
             self.send("focus", trial.focus(), t)
             self.points.append(d.qpos[:2].copy())
             self.message("path", trail(self.points, stamp), t)
-        if tick % 20 == 0:
             self.jpeg = trial.eye.capture("head_camera", "JPEG")
             self.message(
                 "eye",
                 CompressedImage(timestamp=stamp, frame_id="head", format="jpeg", data=self.jpeg),
                 t,
             )
-            if trial.ball:
-                detector = trial.ball
-                yaw, pitch = detector.bearing or (0, 0)
-                self.send(
-                    "tracking",
-                    {
-                        "visible": detector.bearing is not None,
-                        "yaw_deg": yaw,
-                        "pitch_deg": pitch,
-                        "observed_s": detector.observed_at,
-                    },
-                    t,
-                )
             depth = sim.tof()
             self.ranges = depth.ravel().round(4).tolist()
             self.send("tof", {"meters": self.ranges}, t)
@@ -293,9 +258,7 @@ class Stream:
                     "scenario": trial.scenario,
                     "floor_seed": state.get("floor_seed", -1),
                     "gait_profile": state.get("gait_profile", ""),
-                    "sha256": DIGESTS["walk"]
-                    if trial.mode in ("neural", "rover")
-                    else WEIGHTS.get(trial.mode, ""),
+                    "sha256": DIGESTS["walk"] if trial.mode in ("neural", "rover") else "",
                     **(
                         {
                             "weights_sha256": rover_hashes(trial.explorer.motor.terrain)
@@ -305,11 +268,9 @@ class Stream:
                         if trial.mode in ("neural", "rover")
                         else {}
                     ),
-                    "revision": REVISION if trial.walker else "",
                     "physics_s": sim.model.opt.timestep,
                     "delay_ms": trial.delay,
                     "source_V": motor.config.voltage,
-                    "requested_m_s": trial.speed,
                 },
                 t,
             )

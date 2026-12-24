@@ -24,7 +24,7 @@ class Drive:
     delay_ms: int = 20
     kp: int = 1600
     leg_kp: int = 4800
-    plastic_only: bool = False
+    plastic_only: bool = True
 
     def __post_init__(self):
         if not (3.7 <= self.voltage <= 6 and 0 <= self.drop_v_per_nm <= 0.2):

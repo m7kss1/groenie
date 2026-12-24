@@ -125,7 +125,7 @@ export async function showRobot(canvas, onFPS, onFailure, playback=null) {
   const p=program(gl)
   const locations={}
   const loc=name=>locations[name]??=gl.getUniformLocation(p,name)
-  const packet=playback ? playback.mesh : await (await fetch('/mesh?v=C09')).arrayBuffer()
+  const packet=playback ? playback.mesh : await (await fetch('/mesh?v=1')).arrayBuffer()
   const [count,bones]=new Uint32Array(packet,0,2)
   if (bones!==17) throw Error('Unexpected skeleton')
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
@@ -211,7 +211,7 @@ export async function showRobot(canvas, onFPS, onFailure, playback=null) {
     const left=6*16+12, right=11*16+12
     let cx=(links[left]+links[right])/2, cy=(links[left+1]+links[right+1])/2
     if(playback && !showcase){
-      // Keep C10 in frame when the upper body leaves the support polygon.
+      // Keep the robot in frame when the upper body leaves the support polygon.
       const head=15*16+12
       cx+=.45*(links[head]-cx);cy+=.45*(links[head+1]-cy)
     }

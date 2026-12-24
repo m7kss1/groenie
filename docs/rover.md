@@ -86,23 +86,22 @@ One failure involved a 45 mm desk leg. Successive depth rays passed on either si
 
 Run `make office-clip SCENARIO=person` after Isaac setup to save `build/office/person.mp4`. The external view hides the desks nearest the spectator camera. The inset shows the head camera with the complete scene.
 
-### Development measurements
+### Walking measurements
 
-These courses informed model selection. Passing requires a stable stop, more than 80 cm forward, less than 15 cm lateral drift and less than 15° final heading error.
+Each controller runs the same 77 MuJoCo courses on the current v01 geometry. A pass requires a stable stop, more than 80 cm forward, less than 15 cm of lateral drift and less than 15° of heading error. The flat walking test requests 10.6 cm/s for 9.6 seconds. Free roam uses lower speeds.
 
-| Measurement | v06 | v07 | v16 |
-| --- | ---: | ---: | ---: |
-| Courses passed | 63/77 | 61/77 | 64/77 |
-| Falls | 7 | 4 | 2 |
-| 5 mm strips | 11/22 | 10/22 | 12/22 |
-| Level travel at 20 ms | 1.009 m | 1.043 m | 1.043 m |
-| Lateral drift | 34 mm | 52 mm | 52 mm |
-| Heading error | 1.4° | 0.96° | 0.96° |
-| Head tilt variation | 4.13° | 1.46° | 1.46° |
+| Controller | Passed | Falls | 5 mm strips | Level floor at 20 ms | Lateral drift | Heading error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v01 | 34/77 | 31 | 2/22 | 1.016 m | 10 mm | 0.41° |
+| v02 | 34/77 | 26 | 1/22 | 1.016 m | 12 mm | 0.32° |
+| v03 | 49/77 | 16 | 3/22 | 1.025 m | 23 mm | 0.32° |
+| v06 | 60/77 | 8 | 9/22 | 1.010 m | 27 mm | 0.73° |
+| v07 | 56/77 | 9 | 8/22 | 1.042 m | 45 mm | 0.18° |
+| v16 | 57/77 | 9 | 9/22 | 1.042 m | 45 mm | 0.18° |
 
-On a second set of 48 crossings at 24 ms, v16 passed 27 and fell nine times. v07 passed 26 and fell eight times. Both passed only 11 of 24 crossings at 5 mm. These results do not establish reliable obstacle crossing. The flat office trials use a lower speed than the 10.6 cm/s walking benchmark.
+**Known failure.** At 24 ms of servo delay, v07 and v16 fall during the level test. Both finish at 16 and 20 ms. The two controllers share weights at those delays. The earlier v16 result of 64/77 used the leg geometry before the screw recesses were cut. Even a small change in inertia can affect the outcome.
 
-v07 passed all 12 push trials. At 20 ms, separate 5.2 s requests plus a 1.2 s stop produced 25.4 cm reverse, 19.8 cm left and 18.3 cm right. These skills use the dominant direction at a trained pace. They are unsuitable for blind travel around furniture. The current office limits moving turns to 0.05 rad/s and pivots to 0.20 rad/s. On the slow bus a voluntary camera scan can wait for the torso to come back from a negative pitch. An obstacle stop takes priority.
+Use `make balance-test` for v01–v03, `make neural-test` for v06 and `make rover-test` for v07 and v16. The last command writes both reports and returns an error on the failed level test. In the separate 48-run threshold test at 24 ms, v16 passed 31 courses with six falls. v07 passed 24 with twelve falls.
 
 [Recovery](../groenie/lab/recovery.py) makes one simulation-only attempt after a live fall. A stationary back pose triggers a roll, then a second inertial check before the original front rise. Unsupported poses stop. Both starting poses recovered at 16, 20 and 24 ms on a level floor. Even a successful recovery ends the trial and counts as a fall. The search did not model shell damage or cable strain.
 

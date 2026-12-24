@@ -5,7 +5,8 @@ import json
 import numpy as np
 
 from .. import ROOT
-from ..c10 import PROFILE, bench_sim
+from ..model import PROFILE
+from ..sim import bench_sim
 from ..walking import PERIOD, Gait, trial
 from .patrol import office_gait
 

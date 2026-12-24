@@ -7,7 +7,7 @@ from math import cos, sin, tau
 import mujoco as mj
 import numpy as np
 
-from ..c10 import XML
+from ..model import VISUAL, XML
 from ..servos import Drive
 from ..sim import Simulation
 
@@ -239,7 +239,7 @@ def office(seed=None):
 def office_sim(*, visual=False, delay=20, mode="office", seed=None):
     from .vision import add_props
 
-    spec = mj.MjSpec.from_file(str(XML.with_name("groenie-visual.xml") if visual else XML))
+    spec = mj.MjSpec.from_file(str(VISUAL if visual else XML))
     for geom in list(spec.worldbody.geoms):
         if geom.group == 1:
             spec.delete(geom)

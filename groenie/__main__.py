@@ -41,7 +41,7 @@ def viewer(sim):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Groenie Pirate • MuJoCo")
+    parser = argparse.ArgumentParser(description="Groenie v01 in MuJoCo")
     parser.add_argument("mode", choices=("studio", "viewer", "demo", "check", "export"))
     parser.add_argument("--expression", choices=EXPRESSIONS, default="idle")
     parser.add_argument("--yaw", type=float, default=0, help="degrees, positive left")

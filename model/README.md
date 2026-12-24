@@ -1,23 +1,20 @@
-# Groenie design archive
+# Groenie v01
 
-Start with [C09](C09/README.md) for the current model, parts list and assembly instructions. Each revision has its own geometry. Match the plate and fastener layout to the revision you print.
+The [assembly guide](v01/README.md) and [first print](../hardware/first-build.md) cover the physical prototype. The controller and the simulator use the same 15 joint names and home pose.
 
-| Revision | Files | Purpose |
-| --- | --- | --- |
-| C09 | [Blender](C09/GroenieC09.blend) · [STEP](C09/GroenieC09.step) · [Prints](C09/STL/) | Curved hood, separate ears, camera ring, range sensor under the patch, servo-driven shutter |
-| C08 | [Build notes](C08/README.md) · [Render](../docs/GroenieC08.png) | First printable jaw with a two-ring face |
-| C07 | [Blender](C07/GroenieC07.blend) · [Render](../docs/GroenieC07.png) | Visual study with headphones, two eyes, a scarf and a sprout |
-| C06 | [Blender](C06/GroenieC06.blend) · [STEP](C06/GroenieC06.step) · [Render](../docs/GroenieC06.png) | Patch and temple revision, 12 printed bodies |
-| C05 | [Blender](GroeniePirate.blend) · [STEP](GroeniePirate.step) · [Layout study](LayoutStudy.step) | Original pirate cat concept supplied for this project |
+| Command | Output under `build/` |
+| --- | --- |
+| `make twin` | `v01/groenie.xml` for physics, `v01/groenie-visual.xml` and `v01/rig/` for rendering, `v01/mass.csv` for estimated link masses and centers |
+| `make hardware-model` | The twin plus `v01/Groenie-v01.glb`, print meshes and part counts |
+| `make hardware-kit` | Checks clearance and walking, then writes `Groenie-first-build.zip` and `Groenie-v01.zip` |
 
-## C05 · Groenie Pirate
+## Editing the robot
 
-The original geometry lives in this directory. The [GLB](GroeniePirate.glb) is a lightweight preview. The layout study adds reference volumes for motors, electronics and a battery. [Components.csv](Components.csv) lists estimated centers in millimeters, with X to the viewer's right, Y toward the rear and Z up. Actual servo axes are listed in [Source/positions.json](Source/positions.json). The files under [Source](Source/) generate the CAD, hardware envelopes and Blender display model. The archive's documentation and component labels have been translated to English.
+- [Source](Source/) holds the original Blender sketch, CAD profiles and joint references in millimetres.
+- [Shell](shell/) holds the base meshes and assembly transforms. [v01](v01/) cuts the camera openings, fits the controller tray and adds the load-bearing brackets. Use the finished parts in the kit for printing.
+- [The MuJoCo template](mujoco/groenie.xml) defines joint axes, limits, sensors and contacts. [The twin builder](v01/twin.py) computes mass and inertia from the assembled geometry and hardware allowances. The [XL330 simulator](servos/README.md) applies torque and friction at 500 Hz.
+- The other version directories contain controller weights for the same body. [Rover](../docs/rover.md) describes the active models and their tests.
 
-For a visual fit check, open [Plate-A](Plate-A.3mf) and [Plate-B](Plate-B.3mf) at actual size, or use the individual [STLs](STL/). Inspect the lens, patch, rear connector access, battery envelope and ankle clearances before making a full print. Cut [the markings](Markings-Cut.svg) at 100%. The external linkages, strap, fasteners and wiring are schematic. Motor and board reservations come from the [Microduck](https://github.com/pollen-robotics/microduck) layout and [ROBOTIS X330 dimensions](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/).
+After changing a part, run `make hardware-check` to sample poses, optical clearance and the reference walk. Weigh the physical parts and check the joint travel before relying on the estimates.
 
-## C06 and C07
-
-For C06 keep the original A plate, use [C06/Plate-B](C06/Plate-B.3mf) and add [Decals.svg](C06/Decals.svg). If printing from STLs, substitute [04_Patch](C06/04_Patch.stl) and add two [09_Temple](C06/09_Temple_x2.stl) parts. The slimmer patch clears the mouth and carries the crossed spanners. The temple discs are decorative. The C06 dimensions are approximately 150 × 121 × 318 mm.
-
-[C07](C07/) is an appearance study with no matching print kit. Its bounding box is about 205 × 128 × 333 mm. Preserve the `Link / <body>` parents and the Signal material when editing Blender scenes. The loader converts GLB coordinates to the MuJoCo HOME frame. Update masses, sensor locations and collision primitives when changing the physical layout.
+Joint pivots and signs derive from [Pollen Robotics' Microduck model](https://github.com/pollen-robotics/microduck_rl/tree/5cb94acc14fdaeca0e0e2b20e076b18761db0aaf/src/mjlab_microduck/robot/microduck) under Apache 2.0.

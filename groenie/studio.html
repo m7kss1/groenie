@@ -196,7 +196,7 @@ function fallback() {
   $('body').hidden=false
   $('fps').textContent='Server frames'
 }
-import('/viewer.js?v=C09').then(async ({showRobot})=>{
+import('/viewer.js?v=1').then(async ({showRobot})=>{
   webView=await showRobot($('world'), fps=>{
     $('fps').textContent=fps+' FPS'
     $('body').hidden=true

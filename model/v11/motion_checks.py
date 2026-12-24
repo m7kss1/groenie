@@ -13,7 +13,7 @@ from tools.train_ppo import COMMANDS
 @pytest.mark.parametrize("skill", range(5))
 def test_direction_and_stop(delay, skill):
     s = Course(delay=delay).build()
-    m = Locomotion(s)
+    m = Locomotion(s, terrain=True)
     for _ in range(30):
         s.step_targets(m.home)
     d = s.data

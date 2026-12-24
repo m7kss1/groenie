@@ -110,7 +110,15 @@ def application(lab, hub, hosts, web=WEB):
         return FileResponse(LAYOUT, filename="Groenie-v01-Office.json")
 
     async def office(request):
-        return Response(room_glb(), media_type="model/gltf-binary")
+        seed = lab.trial.seed
+        if "seed" in request.query_params:
+            value = request.query_params["seed"]
+            if not re.fullmatch(r"-1|[0-9]{1,6}", value):
+                return Response(status_code=400)
+            seed = None if value == "-1" else int(value)
+        return Response(
+            room_glb(seed), media_type="model/gltf-binary", headers={"Cache-Control": "no-store"}
+        )
 
     async def local_map(request):
         trial = lab.trial
@@ -174,7 +182,7 @@ def application(lab, hub, hosts, web=WEB):
             elif action in ("live", "record"):
                 if CATALOG[mode].isaac and not has_isaac():
                     raise ValueError("Install the walking models with make isaac-setup.")
-                lab.begin(mode, delay=delay, live=action == "live")
+                lab.begin(mode, delay=delay, live=action == "live", seed=body.get("seed"))
             else:
                 raise ValueError("Action unavailable")
             return await current(request)
@@ -191,6 +199,7 @@ def application(lab, hub, hosts, web=WEB):
             path.with_name("validation.json"),
             path.with_name("v06.json"),
             path.with_name("v07.json"),
+            path.with_name("v16.json"),
         ):
             if not validation.is_file():
                 continue
@@ -265,7 +274,7 @@ async def episodes(lab):
             else:
                 await asyncio.sleep(1)
                 if trial is lab.trial:
-                    lab.begin(trial.scenario, delay=trial.delay, live=True)
+                    lab.begin(trial.scenario, delay=trial.delay, live=True, seed=trial.seed)
 
 
 async def serve(lab, args):
@@ -279,7 +288,10 @@ async def serve(lab, args):
     with ExitStack() as stack:
         sockets = [stack.enter_context(socket.create_server((a, args.port))) for a in addresses]
         lab.begin(
-            "office" if args.scenario == "all" else args.scenario, delay=args.delay, live=True
+            "office" if args.scenario == "all" else args.scenario,
+            delay=args.delay,
+            live=True,
+            seed=getattr(args, "seed", None),
         )
         for host in addresses:
             print(f"Groenie · Office · http://{host}:{args.port}/", flush=True)
@@ -293,12 +305,15 @@ async def serve(lab, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, help="Reproducible Free roam floor plan")
     parser.add_argument("--tailnet", action="store_true")
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--scenario", choices=(*SCENARIOS, "all"), default="office")
     parser.add_argument("--port", default=8768, type=int)
     parser.add_argument("--delay", default=20, choices=(16, 20, 24), type=int)
     args = parser.parse_args()
+    if args.seed is not None and (args.scenario != "rover" or not 0 <= args.seed <= 999999):
+        parser.error("--seed requires rover and a number between 0 and 999999")
     lab = Lab(OUTPUT / "runs", networks={})
     try:
         if args.record:
@@ -307,13 +322,13 @@ def main():
                 if CATALOG[mode].isaac and args.scenario == "all" and not has_isaac():
                     print(f"Skipping {mode}. Run make isaac-setup to include it.", file=sys.stderr)
                     continue
-                lab.begin(mode, delay=args.delay)
+                lab.begin(mode, delay=args.delay, seed=args.seed)
                 while lab.writer:
                     lab.advance()
                 if lab.trial.challenge and lab.trial.result != "Pass":
                     failed.append(mode)
                 print(json.dumps({"id": lab.run_id, **lab.trial.state()}), flush=True)
-            (OUTPUT / "office.glb").write_bytes(room_glb())
+            (OUTPUT / "office.glb").write_bytes(room_glb(args.seed))
             if failed:
                 raise SystemExit("Failed checks: " + ", ".join(failed))
         else:

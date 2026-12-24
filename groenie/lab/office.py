@@ -1,7 +1,7 @@
 """Open-plan test floor. One metre-scale description for MuJoCo, RGB, ToF and glTF."""
 
-from dataclasses import dataclass
-from functools import cache
+from dataclasses import dataclass, replace
+from functools import lru_cache
 from math import cos, sin, tau
 
 import mujoco as mj
@@ -36,8 +36,26 @@ class Part:
     solid: bool = True
 
 
-@cache
-def office():
+def validate_seed(seed):
+    if seed is not None and (type(seed) is not int or not 0 <= seed <= 999999):
+        raise ValueError("Floor plan must be an integer from 0 to 999999")
+
+
+def spawn(seed):
+    validate_seed(seed)
+    if seed is None:
+        return (0.0, 0.0)
+    # Reserve a cross aisle between bays. Starts face along either desk aisle.
+    rng = np.random.default_rng([seed, 13])
+    return (
+        float(rng.choice([-1.3, 1.3]) + rng.uniform(-0.12, 0.12)),
+        float(rng.uniform(0.36, 1.2)),
+    )
+
+
+@lru_cache(maxsize=12)
+def office(seed=None):
+    validate_seed(seed)
     parts = []
 
     def box(x, y, z, w, d, h, color, yaw=0, solid=True):
@@ -118,6 +136,49 @@ def office():
         box(x, -2.97, 1.9, 1.47, 0.032, 0.03, TEAL)
     box(4.04, 0, 0.22, 0.08, 6, 0.44, TEAL)
     box(0, 3.04, 0.22, 8.16, 0.08, 0.44, TEAL)
+    if seed is not None:
+        # Keep whole workstations together. Each module fits a 2.2 m square.
+        rng = np.random.default_rng(seed)
+        modules = [
+            "work",
+            "work",
+            "meeting",
+            "sofa",
+            "garden",
+            rng.choice(["work", "sofa", "garden"]),
+        ]
+        rng.shuffle(modules)
+        for i, kind in enumerate(modules):
+            first = len(parts)
+            if kind == "work":
+                desk(0, 0.35, -1, TEAL)
+            elif kind == "meeting":
+                cylinder(0, 0, 0.36, 0.15, 0.72, TEAL)
+                cylinder(0, 0, 0.73, 0.60, 0.04, OAK)
+                for side in (-1, 1):
+                    chair(0, side * 0.80, side, CORAL)
+            elif kind == "sofa":
+                box(0, 0.54, 0.21, 1.89, 0.71, 0.42, TEAL)
+                box(0, 0.82, 0.59, 1.89, 0.14, 0.40, MINT)
+                for x in (-0.58, 0, 0.58):
+                    box(x, 0.49, 0.45, 0.56, 0.52, 0.11, MINT)
+                cylinder(0.15, -0.43, 0.2, 0.13, 0.4, INK)
+                cylinder(0.15, -0.43, 0.42, 0.43, 0.04, OAK)
+            else:
+                plant(-0.65, 0.55, TEAL)
+                plant(0.57, -0.46, PAPER)
+                if rng.random() < 0.6:
+                    box(0, 0, 0.19, 1.35, 0.17, 0.38, MINT)
+            dx = (i % 3 - 1) * 2.6 + rng.uniform(-0.08, 0.08)
+            dy = (-1 if i < 3 else 1) * 1.58 + rng.uniform(-0.1, 0.1)
+            yaw = int(rng.integers(4)) * tau / 4
+            for j in range(first, len(parts)):
+                part = parts[j]
+                x, y, z = part.pos
+                pos = (dx + cos(yaw) * x - sin(yaw) * y, dy + sin(yaw) * x + cos(yaw) * y, z)
+                parts[j] = replace(part, pos=pos, yaw=part.yaw + yaw)
+        return tuple(parts)
+
     for side in (-1, 1):
         for x in (-2.82, -1.42, 1.42, 2.82):
             desk(x, 1.22 + side * 0.36, side, (TEAL if x * side < 0 else MINT))
@@ -175,7 +236,7 @@ def office():
     return tuple(parts)
 
 
-def office_sim(*, visual=False, delay=20, mode="office"):
+def office_sim(*, visual=False, delay=20, mode="office", seed=None):
     from .vision import add_props
 
     spec = mj.MjSpec.from_file(str(XML.with_name("groenie-visual.xml") if visual else XML))
@@ -196,7 +257,7 @@ def office_sim(*, visual=False, delay=20, mode="office"):
         diffuse=[0.37, 0.35, 0.32],
         castshadow=False,
     )
-    for i, part in enumerate(office()):
+    for i, part in enumerate(office(seed)):
         spec.worldbody.add_geom(
             name=f"office_{i}",
             group=1,
@@ -208,5 +269,9 @@ def office_sim(*, visual=False, delay=20, mode="office"):
             contype=int(part.solid),
             conaffinity=0,
         )
-    add_props(spec, mode)
-    return Simulation(visual=False, physics=spec, drive=Drive(delay_ms=delay, plastic_only=True))
+    add_props(spec, mode, seed)
+    sim = Simulation(visual=False, physics=spec, drive=Drive(delay_ms=delay, plastic_only=True))
+    if seed is not None or mode == "person":
+        sim.model.qpos0[:2] = spawn(seed) if seed is not None else (0, 2.4)
+        sim.reset()
+    return sim

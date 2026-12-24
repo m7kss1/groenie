@@ -59,7 +59,7 @@ void main() {
     pixel=showcase ? vec4(0.,0.,0.,min(1.,shadow*1.35)) : vec4(floorColor * (1.-shadow), 1.);
     return;
   }
-  if(cutaway && (lamp == 1. || lamp == 2.)) discard;
+  if(cutaway && ((!showcase && lamp == 1.) || lamp == 2.)) discard;
   vec3 N=normalize(n), V=normalize(camera-world);
   vec3 L=normalize(vec3(-.6,-.75,1.)), R=normalize(vec3(.55,.45,.72));
   float fill=max(0.,dot(N,L)), rim=max(0.,dot(N,R));

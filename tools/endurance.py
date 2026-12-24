@@ -39,6 +39,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=1800)
     parser.add_argument("--delay", type=int, default=20, choices=(16, 20, 24))
     parser.add_argument("--fast-camera", action="store_true")
+    parser.add_argument("--seed", type=int)
     parser.add_argument("--home-at", type=int)
     parser.add_argument("--output", type=Path, help="Save 30-second samples as JSON lines")
     args = parser.parse_args()
@@ -46,7 +47,7 @@ def main():
         parser.error("Use a positive duration and request a return during the trial")
     if args.output:
         args.output.parent.mkdir(exist_ok=True, parents=True)
-    t = Trial("rover", {}, delay=args.delay, live=True)
+    t = Trial("rover", {}, delay=args.delay, live=True, seed=args.seed)
     if args.fast_camera:
         t.eye.close()
         t.eye = Camera(t.sim)

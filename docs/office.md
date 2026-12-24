@@ -1,6 +1,6 @@
 # Groenie office simulator
 
-Start with [Rover v11](rover.md) in the 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v06, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
+Start with [Rover v16](rover.md) in the 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v06, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
 
 ![The robot centring the blue cube while an orange ball crosses its field of view](office.png)
 
@@ -30,6 +30,7 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 | --- | --- | ---: | --- |
 | Free roam | `rover` | Continuous live, 60 s recorded | Inspect the map, present objects or request home. |
 | Object memory | `memory` | 30 s | Check the tracking ID before and after a 6 s absence. |
+| Follow a person | `person` | 34 s | Track pink leg markers, stop for a three-second absence and resume following. |
 | Round trip | `return` | 150 s | Compare actual displacement and the final distance from the start. |
 | Autonomy | `neural` | Continuous live, 60 s recorded | Use `make nvidia SCENARIO=neural` for v06 or `make isaac-setup neural` for walking and obstacle avoidance alone. |
 | Discover | `discover` | 60 s | Start with `make nvidia SCENARIO=discover`. Show an object of your chosen colour and watch the robot select targets from visual memory. |

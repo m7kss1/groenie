@@ -1,10 +1,12 @@
-"""Generate the static Pages bundle from C09. No network or running studio needed."""
+"""Generate Pages with the v01 hardware kit and a recorded CPU walk."""
 
+import gzip
 import json
 import shutil
-import subprocess
-import sys
 from pathlib import Path
+
+from groenie.c10 import bench_sim
+from groenie.stream import mesh_packet
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/pages"
@@ -15,38 +17,24 @@ def build():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / "site", OUT)
     shutil.copyfile(ROOT / "groenie/viewer.js", OUT / "viewer.js")
-    shutil.copyfile(ROOT / "model/C09/Head-NL.pdf", OUT / "assembly.pdf")
-    shutil.copyfile(ROOT / "docs/GroenieC09.png", OUT / "groenie.png")
-    subprocess.run([sys.executable, str(ROOT / "model/C09/head_kit.py")], check=True)
-    shutil.copyfile(ROOT / "build/Groenie-C09-Head-NL.zip", OUT / "Groenie-C09-head.zip")
-    # Use the same geometry and link poses as the live studio. Nothing in
-    # the static page needs access to a user's simulator, model server or MCP.
-    from groenie.firmware import Command
-    from groenie.sim import Simulation
-    from groenie.stream import mesh_packet, pose_event
-
-    sim = Simulation()
-    (OUT / "mesh.bin.gz").write_bytes(mesh_packet(sim.model))
-    sim.autonomous = False
-    sim.advance(150)
-    frames = []
-    for expression, yaw, pitch, count in [
-        ("idle", 0, 0, 20),
-        ("curious", -13, 5, 65),
-        ("idle", 12, 1, 53),
-        ("working", 8, 2, 71),
-        ("success", 0, 3, 42),
-        ("idle", 0, 0, 40),
-    ]:
-        sim.autonomous = (expression, yaw) != ("idle", 0)
-        sim.set_command(Command(expression, yaw, pitch))
-        for _ in range(count):
-            sim.advance(4)
-            if sim.data.qpos[2] < 0.105:
-                raise RuntimeError("C09 lost its stance during the recording")
-            frames.append(json.loads(pose_event(sim)[5:]))
-    (OUT / "motion.json").write_text(json.dumps(frames, separators=(",", ":"), allow_nan=False))
-    print(f"Recorded {len(frames)} poses at 25 Hz into {OUT}")
+    for name in ("assembly.jpg", "free-roam.svg", "free-roam.csv"):
+        shutil.copyfile(ROOT / "docs" / name, OUT / name)
+    shutil.copyfile(ROOT / "build/Groenie-v01.zip", OUT / "Groenie-v01.zip")
+    shutil.copyfile(ROOT / "build/C10/Groenie-v01.glb", OUT / "Groenie-v01.glb")
+    # Keep the model downloads and training dependencies out of the Pages job.
+    # Run make site-motion to refresh the recorded poses with the Isaac actors.
+    sim = bench_sim(visual=True)
+    (OUT / "mesh.bin.gz").write_bytes(mesh_packet(sim.model, stl=True))
+    clip = OUT / "motion.json.gz"
+    data = gzip.decompress(clip.read_bytes())
+    frames = json.loads(data)
+    if not frames or any(len(f["links"]) != 7 * sim.model.nbody for f in frames):
+        raise ValueError("Recording does not match the v01 rig")
+    if not any("_shell_" in sim.model.geom(i).name for i in range(sim.model.ngeom)):
+        raise ValueError("Missing removable covers")
+    (OUT / "motion.json").write_bytes(data)
+    clip.unlink()
+    print(f"Bundled {len(frames)} poses at 25 Hz into {OUT}")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Embedded glTF assets: a static floor and one moving model per physical link."""
 
 from collections import defaultdict
-from functools import cache
+from functools import cache, lru_cache
 
 import numpy as np
 import trimesh
@@ -55,11 +55,11 @@ def glb(parts):
     return trimesh.exchange.gltf.export_glb(mesh, include_normals=True, tree_postprocessor=matte)
 
 
-@cache
-def room_glb():
+@lru_cache(maxsize=4)
+def room_glb(seed=None):
     parts = []
     floor = Part("box", (0, 0, -0.045), (4.08, 3.08, 0.045), FLOOR)
-    for p in (floor, *office()):
+    for p in (floor, *office(seed)):
         if p.shape == "box":
             obj = trimesh.creation.box(extents=2 * np.asarray(p.size))
         else:
@@ -91,9 +91,9 @@ def link_frame(name):
     return "head" if name == "signal" else name
 
 
-def scene(stamp, mode, sample_color=SAMPLE_COLOR):
+def scene(stamp, mode, sample_color=SAMPLE_COLOR, seed=None):
     objects = []
-    for obj in props(mode):
+    for obj in props(mode, seed):
         r, g, b = rgb(sample_color if obj.name == "sample" else obj.color)
         x, y, z = obj.dimensions
         primitive = {
@@ -134,7 +134,7 @@ def scene(stamp, mode, sample_color=SAMPLE_COLOR):
                     )
                 ],
             )
-            for name, data in {"world": room_glb(), **robot_glbs()}.items()
+            for name, data in {"world": room_glb(seed), **robot_glbs()}.items()
         ]
         + objects,
     )

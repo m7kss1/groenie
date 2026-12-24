@@ -21,14 +21,29 @@ class Stimulus:
     shape: str = "box"
 
 
-def props(mode):
+def props(mode, seed=None):
+    if mode == "person":
+        from .pedestrian import pedestrian
+
+        return pedestrian()
     if mode in ("discover", "neural", "rover"):
         # Static floor objects. Only the simulator and renderer know their poses.
+        # The four keep-outs on the generated floor sit in the cross aisle.
+        y = -0.12 if seed is not None else -0.77
+        side = 2.28 if seed is not None else 1.29
         return [
-            Stimulus("prop_a", "f7c018", (0.18,) * 3, (0.225, -0.77, 0.09), "sphere"),
-            Stimulus("prop_b", "9640ef", (0.145,) * 3, (-0.225, -0.74, 0.0725)),
-            Stimulus("prop_c", "2e5ad9", (0.15,) * 3, (1.29, -0.35, 0.075)),
-            Stimulus("prop_d", "d83252", (0.16,) * 3, (-1.35, -0.35, 0.08), "sphere"),
+            Stimulus("prop_a", "f7c018", (0.18,) * 3, (0.225, y, 0.09), "sphere"),
+            Stimulus("prop_b", "9640ef", (0.145,) * 3, (-0.225, y + 0.03, 0.0725)),
+            Stimulus(
+                "prop_c", "2e5ad9", (0.15,) * 3, (side, -0.04 if seed is not None else -0.35, 0.075)
+            ),
+            Stimulus(
+                "prop_d",
+                "d83252",
+                (0.16,) * 3,
+                (-side - 0.06, -0.04 if seed is not None else -0.35, 0.08),
+                "sphere",
+            ),
             Stimulus("sample", SAMPLE_COLOR, (0.105, 0.105, 0.15), (0, 0, -2), "cylinder"),
         ]
     if mode == "follow":
@@ -43,8 +58,8 @@ def props(mode):
     return objects
 
 
-def add_props(spec, mode):
-    for obj in props(mode):
+def add_props(spec, mode, seed=None):
+    for obj in props(mode, seed):
         body = spec.worldbody.add_body(name=obj.name, pos=obj.position, mocap=True)
         size = np.asarray(obj.dimensions) / 2
         if obj.shape == "cylinder":

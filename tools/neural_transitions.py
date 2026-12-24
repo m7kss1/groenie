@@ -19,7 +19,7 @@ from groenie.lab.stride import bound
 def simulate(seed, rover=False):
     limits = MotionLimits()
     s = Course(delay=(16, 20, 24)[seed % 3]).build()
-    m = Locomotion(s) if rover else NeuralWalk(s)
+    m = Locomotion(s, terrain=True) if rover else NeuralWalk(s)
     rng = np.random.default_rng(349 + seed)
     d = s.data
     for _ in range(30):

@@ -27,7 +27,7 @@ def main():
     name = CATALOG[trial.scenario].title.upper()
     version = trial.state().get("controller", "v01")
     # The renderer mirrors the measured poses. Only the trial steps the physics.
-    visual = office_sim(visual=True, mode=trial.mode)
+    visual = office_sim(visual=True, mode=trial.visual_mode)
     m = visual.model
     m.vis.quality.shadowsize = 2048
     m.vis.map.shadowscale = 11

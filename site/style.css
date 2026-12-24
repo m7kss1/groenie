@@ -101,7 +101,7 @@ pre { padding: 30px 22px; overflow-x: auto; font-size: clamp(12px,1.05vw,15px); 
 .code p code { color: #eee }
 #assembly, #files, footer { border-top: 1px solid var(--rule) }
 .diagram { grid-area: 1 / 1 }
-.diagram img { display: block; width: 100%; height: auto; margin: -10% auto 0 }
+.diagram img { display: block; width: 100%; height: auto; margin: auto; border-radius: 8px }
 .diagram figcaption { margin: 14px 9% 0; justify-content: space-between; font-size: 14px; color: #ccc }
 .diagram span { border-top: 1px solid #666; padding-top: 8px }
 #files { padding-block: 72px 86px }
@@ -149,3 +149,19 @@ footer a { white-space: nowrap }
   .model figcaption { flex-wrap: wrap }
 }
 @media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto } }
+#route { padding-bottom: 65px }
+#route p { max-width: 760px; color: #bdbdbd; margin-block: 18px; line-height: 1.6 }
+#trace { position: relative; margin: 32px 0 16px; overflow: hidden }
+#trace img, #cursor { display: block; width: 100%; height: auto }
+#cursor { position: absolute; inset: 0; pointer-events: none }
+#route figcaption { gap: 20px; font-size: 15px; font-variant-numeric: tabular-nums }
+#time { flex: 1; min-width: 0; accent-color: var(--yellow); cursor: pointer }
+#elapsed { color: var(--yellow) }
+#distance { min-width: 250px }
+@media (max-width: 800px) {
+  #route { padding-bottom: 36px }
+  #route figcaption { flex-wrap: wrap; gap: 10px }
+  #distance { order: 4; width: 100%; font-size: 14px }
+  #trace img, #cursor { width: 210%; max-width: none }
+  .model figcaption { gap: 8px; flex-wrap: wrap }
+}

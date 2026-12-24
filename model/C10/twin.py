@@ -81,7 +81,9 @@ def build():
     publish_xml(root, xml)
     (OUT / "rig").mkdir(exist_ok=True)
     for i, (name, link, m, color) in enumerate(visuals + list(markings())):
-        tag = "visual_" + str(i)
+        tag = (
+            "visual_shell_" if name.startswith(("01_", "29_", "ClickHouse")) else "visual_"
+        ) + str(i)
         m.apply_translation(-ref.data.body(link).xpos)
         path = "rig/" + tag + ".stl"
         m.export(OUT / path)

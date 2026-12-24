@@ -64,7 +64,31 @@ export async function office(canvas, config) {
   sun.shadow.bias = -0.00012
   const edge = new T.DirectionalLight(0xe4fdff, 1.35)
   edge.position.set(1, 2, 1.7)
-  scene.add(sky, sun, edge, await model("/office.glb"))
+  scene.add(sky, sun, edge)
+  let floor, floorSeed
+  function disposeFloor(group) {
+    if (!group) return
+    scene.remove(group)
+    group.traverse((part) => {
+      if (!part.isMesh) return
+      part.geometry.dispose()
+      part.material.dispose()
+    })
+  }
+  async function changeFloor(seed) {
+    floorSeed = seed
+    if (floor) floor.visible = false
+    try {
+      const room = await model("/office.glb?seed=" + seed)
+      if (floorSeed !== seed) return disposeFloor(room)
+      disposeFloor(floor)
+      floor = room
+      scene.add(room)
+    } catch (error) {
+      if (floorSeed === seed) floorSeed = undefined
+      console.warn("Could not load layout", error)
+    }
+  }
   const ring = new T.MeshBasicMaterial()
   const rig = await Promise.all(
     Object.entries(config.rig).map(async ([name, index]) => {
@@ -128,8 +152,10 @@ export async function office(canvas, config) {
   select("follow")
 
   function update(frame) {
-    if (mode !== frame.state.mode) {
-      mode = frame.state.mode
+    const seed = frame.state.floor_seed ?? -1
+    if (floorSeed !== seed) changeFloor(seed)
+    if (mode !== frame.state.visual_mode) {
+      mode = frame.state.visual_mode
       for (const mesh of objects) scene.remove(mesh)
       if (!props.has(mode)) props.set(mode, (config.props[mode] || []).map(stimulus))
       objects = props.get(mode)
@@ -213,7 +239,11 @@ export async function office(canvas, config) {
       )
       const include = fixed || !!sample || mode === "follow"
       let yaw = (b.state.heading_deg * Math.PI) / 180
-      if (sample) {
+      if (mode === "person") {
+        center.y -= 0.46
+        center.z = 0.86
+        yaw = 1.15
+      } else if (sample) {
         yaw = Math.atan2(sample.position.x - center.x, center.y - sample.position.y) + 0.64
         center.lerp(sample.position, 0.46)
         center.z = 0.18
@@ -221,7 +251,12 @@ export async function office(canvas, config) {
         center.y -= fixed ? 0.34 : 0.22
         yaw += 0.63
       }
-      const targetScale = include ? Math.max(fixed ? 1.65 : 1.32, (fixed ? 2 : 1.5) / camera.aspect) : 1
+      const targetScale =
+        mode === "person"
+          ? Math.max(4.5, 3.7 / camera.aspect)
+          : include
+            ? Math.max(fixed ? 1.65 : 1.32, (fixed ? 2 : 1.5) / camera.aspect)
+            : 1
 
       if (reset) {
         framing = targetScale
@@ -248,7 +283,8 @@ export async function office(canvas, config) {
       // Clip foreground furniture when the camera passes through a chair.
       camera.near = Math.max(
         0.02,
-        camera.position.distanceTo(controls.target) - (include ? 0.58 : 0.44),
+        camera.position.distanceTo(controls.target) -
+          (mode === "person" ? 1.1 : include ? 0.58 : 0.44),
       )
     }
     if (view === "room") camera.near = 0.05

@@ -2,7 +2,7 @@
 
 Groenie is a two-legged robot cat and the mascot of [GroeneAI](https://github.com/groeneai), a coding agent for ClickHouse. A camera behind the glowing eye tracks objects. A depth sensor behind the eye patch measures the distance to obstacles.
 
-[![Groenie from two angles, with the head and chest covers removed on the right to show the mechanism](docs/assembly.jpg)](model/C10/README.md)
+[![Groenie in three-quarter, front and rear views with both covers fitted](docs/assembly.jpg)](model/C10/README.md)
 
 The [robot](model/C10/README.md) stands 33 cm tall and uses [15 servos](hardware/axes.csv). We test walking in MuJoCo, a physics simulator. The [physical design](hardware/README.md) still needs bench testing.
 
@@ -25,7 +25,7 @@ make rover
 
 Groenie starts exploring automatically. Switch from **Room** to **Map** to compare the office layout with the map Groenie builds as it walks. Select **Go home** to send it back to the start.
 
-In [one four-minute run](docs/free-roam.csv), Groenie covered **5.98 m** and finished **2.64 m** from the start. Turns accounted for 47% of the time.
+In [one four-minute run](docs/free-roam.csv), Groenie covered **7.61 m** and finished **1.68 m** from the start. Turns accounted for 17% of the time. To try a different floor plan, select a layout or start with `make rover SEED=42`.
 
 ![Route across an 8 × 6 m office, with total path length in green and distance from the start in blue](docs/free-roam.svg)
 
@@ -37,11 +37,14 @@ In [one four-minute run](docs/free-roam.csv), Groenie covered **5.98 m** and fin
 
 **Round trip** tests whether Groenie can walk at least 40 cm away, return and stop within 25 cm of its starting point.
 
-Both commands run without a browser and save results in `build/office/runs/`.
+**Follow a person** uses the camera to track bright pink leg markers. Groenie stops when the walker disappears and follows again when the markers return.
+
+These commands run without a browser and save results in `build/office/runs/`.
 
 ```sh
 make rover-record SCENARIO=memory
 make rover-record SCENARIO=return
+make rover-record SCENARIO=person
 ```
 
-[Experiments and replay](docs/office.md) · [Walking and navigation](docs/rover.md) · [NVIDIA models for vision and planning](docs/autonomy.md#nvidia-inference)
+[Interactive model](https://m7kss1.github.io/groenie/) · [Experiments and replay](docs/office.md) · [Walking and navigation](docs/rover.md) · [NVIDIA models for vision and planning](docs/autonomy.md#nvidia-inference)

@@ -1,5 +1,6 @@
 """Sensor-driven autonomy, with map and attention state shared across activities."""
 
+from collections import deque
 from dataclasses import asdict, dataclass
 from math import atan, sin
 
@@ -61,7 +62,8 @@ class Rover(Explorer):
     def __init__(self, mode, home, gait, fovy, *, sim):
         super().__init__("neural", home, None, fovy, sim=sim)
         self.mode = mode
-        self.motor = Locomotion(sim)
+        self.motor = Locomotion(sim, terrain=True)
+        self.slow_bus = self.motor.terrain
         self.discovery = Memory(fovy, home[11])
         self.grid = Grid()
         self.mood = Mood()
@@ -75,7 +77,13 @@ class Rover(Explorer):
         self.anchor = np.zeros(2)
         self.pivot_arc = self.last_heading = 0.0
         self.escape = self.detours = 0
+        self.last_turn = 0
+        self.turn_origin = np.zeros(2)
+        self.clear_scans = 0
+        self.early_stops = deque(maxlen=8)
         self.greeting_until = 0
+        self.following = False
+        self.pause_until = self.lost_until = 0
         self.gesture = ""
 
     def progress(self):
@@ -95,11 +103,20 @@ class Rover(Explorer):
             self.orienting = False
 
     def choose(self):
-        return self.escape or super().choose()
+        if self.escape:
+            return self.escape
+        # Do not reverse a turn on the same spot when a briefly visible
+        # opening closes between steps. Keep looking in the same direction.
+        if self.last_turn and np.linalg.norm(self.grid.xy - self.turn_origin) < 0.25:
+            return self.last_turn
+        turn = self.grid.route()
+        if turn is not None and 0.45 < abs(turn) < 2.8:
+            return 1 if turn > 0 else -1
+        return super().choose()
 
     def go_home(self):
         self.returning = not self.returning
-        self.escape = 0
+        self.escape = self.last_turn = 0
         self.pivot_arc = 0.0
         self.anchor = self.grid.xy.copy()
         self.direction = 0
@@ -116,6 +133,8 @@ class Rover(Explorer):
         mem.scan = self.scan
         g.observe((self.visits.x, self.visits.y), c.heading, mem.rotation, self.scan)
         self.progress()
+        clear = not (self.near or g.obstructed or g.danger) and g.floor_clear
+        self.clear_scans = self.clear_scans + 1 if clear else 0
         if g.floor_clear and not g.danger and abs(joints[12]) < 0.3:
             self.last_floor = self.tick
         mem.context = f"{self.mood.name}. " + ", ".join(
@@ -159,8 +178,23 @@ class Rover(Explorer):
             return "No range", 0.0, 0.0, 0.0, 0.21
         if self.tick < self.rest_until:
             return "Rest", 0.0, 0.0, 0.0, 0.23
+        # On a slow bus, starting a voluntary scan on a negative pitch
+        # excursion can pitch the robot over its toes as the step ends.
+        # Only the scheduled look can wait. All braking vetoes run as usual.
+        if (
+            self.tick == self.next_look
+            and self.slow_bus
+            and self.motor.power > 0.5
+            and self.motor.pitch < 0
+        ):
+            self.next_look += 1
         social = self.discovery.social
-        if social.get("center"):
+        if social.get("gesture") == "Open_Palm":
+            self.pause_until = max(self.pause_until, social["seen"] + 300)
+        if self.tick < self.pause_until:
+            self.following = False
+            return "Palm stop", 0.0, 0.0, 0.0, 0.14
+        if social.get("center") and not self.returning:
             x, y = social["center"]
             gesture = social.get("gesture")
             if gesture != self.gesture:
@@ -168,6 +202,31 @@ class Rover(Explorer):
                 self.gesture = gesture
             yaw = self.yaw + atan((0.5 - x) * 640 / self.discovery.focal)
             pitch = self.pitch + atan((y - 0.5) * 360 / self.discovery.focal)
+            self.lost_until = self.tick + 310
+            if social.get("person") and not gesture:
+                distance = social.get("depth")
+                fresh = self.tick - social["seen"] <= 70
+                self.following = bool(
+                    social.get("confirmed")
+                    and fresh
+                    and distance
+                    and (0.72 if self.following else 0.88) < distance < 2.4
+                    and not (self.near or g.obstructed or g.danger)
+                    and g.floor_clear
+                    and self.clearance > 0.39
+                    and abs(yaw) < 0.48
+                )
+                if self.following:
+                    self.direction = 0
+                    return (
+                        "Follow person",
+                        min(0.076, 0.18 * (distance - 0.58)),
+                        bound(0.46 * yaw, 0.05),
+                        bound(yaw, 0.15),
+                        0.14,
+                    )
+                return "Watch person", 0.0, 0.0, bound(yaw, 0.36), 0.13
+            self.following = False
             if gesture == "Pointing_Up":
                 pitch -= 0.16
             elif gesture == "Thumb_Up" and self.tick < self.greeting_until:
@@ -180,6 +239,9 @@ class Rover(Explorer):
                 bound(pitch, 0.3),
             )
         self.gesture = ""
+        self.following = False
+        if not self.returning and self.tick < self.lost_until:
+            return "Lost person", 0.0, 0.0, self.yaw, 0.14
         if self.returning and np.linalg.norm(g.xy) < 0.125:
             return "Home", 0.0, 0.0, 0.0, 0.15
         if not self.returning and not g.danger and self.discovery.enabled:
@@ -210,6 +272,24 @@ class Rover(Explorer):
                 return gaze[0], 0.0, 0.0, *gaze[3:]
         if g.danger or g.obstructed:
             self.near = True
+        if self.direction and self.phase != "Turn":
+            self.last_turn = self.direction
+            self.turn_origin = g.xy.copy()
+        # At grazing angles a few clear samples may be followed by the
+        # same wall again. Complete one full pivot after repeated false starts.
+        if self.direction and self.clear_scans >= 4 and not self.returning:
+            if (
+                len(self.early_stops) == self.early_stops.maxlen
+                and self.tick - self.early_stops[0] < 2000
+            ):
+                return super().command()
+            self.early_stops.append(self.tick)
+            # Stop the pivot once a new, consistently clear corridor is visible.
+            self.direction = 0
+            self.turns += 1
+            self.stop_until = self.tick + 45
+            g.destination = None
+            g.plan()
         if self.near or self.direction or self.tick < self.stop_until:
             if g.danger and not self.direction and not self.motor.power:
                 self.direction = self.choose() or 1
@@ -234,9 +314,13 @@ class Rover(Explorer):
         if self.tick - self.last_floor > 20:
             return "Check floor", 0.0, 0.0, 0.0, 0.27
         if phase == "Explore" and route is not None:
-            self.orienting = abs(route) > (0.28 if self.orienting else 1.05)
+            if self.returning or self.route_kind == "Recall":
+                threshold = 0.28 if self.orienting else 1.05
+            else:
+                threshold = 0.42 if self.orienting else 1.3
+            self.orienting = abs(route) > threshold
             if self.orienting:
-                return "Orient", 0.0, bound(route * 0.34, 0.15), 0.0, 0.19
+                return "Orient", 0.0, bound(route * 0.42, 0.19), 0.0, 0.19
             rate = bound(route * 0.3, 0.1)
         if self.mood.caution > 0.4:
             speed = min(0.059, speed)
@@ -264,7 +348,8 @@ class Rover(Explorer):
     def state(self):
         return {
             **super().state(),
-            "controller": "v11",
+            "controller": "v16",
+            "gait_profile": "terrain" if self.motor.terrain else "standard",
             "leg_policy": "Isaac Lab + Groenie PPO",
             "mood": self.mood.name,
             **self.mood.values(),

@@ -12,6 +12,28 @@ STEP = 0.08
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
 
+NEAR = tuple((i, j) for i in range(-2, 3) for j in range(-2, 3))
+
+
+def corridor(start, end, free):
+    """Trace a straight path, rejecting corner cuts and unobserved cells."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    steps = 2 * max(abs(dx), abs(dy))
+    previous = start
+    line = []
+    for i in range(1, steps + 1):
+        pos = (start[0] + round(dx * i / steps), start[1] + round(dy * i / steps))
+        if pos == previous:
+            continue
+        x, y = pos
+        crossed = {pos, (previous[0], y), (x, previous[1])} - {start}
+        if not crossed.issubset(free):
+            return []
+        line.append(pos)
+        previous = pos
+    return line
+
+
 def angle(x):
     return (x + pi) % (2 * pi) - pi
 
@@ -96,11 +118,10 @@ class Grid:
         points += new_start - start
         start = new_start
         occupied = {cell(p) for p in points[walls]}
-        free = set()
-        for index in np.flatnonzero(valid & (z < 0.35) & ~drops):
-            length = dist[index]
-            for i in range(1, int(min(2.5, length - 0.04) / STEP) + 1):
-                free.add(cell(start + rays[index, :2] * i * STEP))
+        lengths = np.where(valid & (z < 0.35) & ~drops, np.minimum(2.5, dist - 0.04), 0)
+        ids, steps = np.nonzero(np.arange(1, 32) <= (lengths / STEP)[:, None])
+        projected = np.rint(start / STEP + rays[ids, :2] * (steps + 1)[:, None]).astype(int)
+        free = set(map(tuple, projected.tolist()))
         here = cell(self.xy)
         self.visits[here] += 1
         free.add(here)
@@ -112,7 +133,7 @@ class Grid:
         side = np.array([cos(heading), sin(heading)])
         for k in self.recent_obstacles():
             offset = np.array(k) * STEP - self.xy
-            if 0.055 < offset @ fwd < 0.30 and abs(offset @ side) < 0.14:
+            if 0.045 < offset @ fwd < 0.32 and abs(offset @ side) < 0.17:
                 self.obstructed = True
                 break
 
@@ -136,25 +157,20 @@ class Grid:
         blocked = {k for k, v in self.odds.items() if v >= 2} | self.cliffs
         unsafe = {(x + i, y + j) for x, y in blocked for i in (-1, 0, 1) for j in (-1, 0, 1)}
         free = {k for k, v in self.odds.items() if v < 0} - unsafe
-        # A visible straight corridor avoids oscillating between perpendicular
-        # grid edges on the way home. Sample both sides of each diagonal.
-        if target == (0, 0) and start != target:
-            steps = 2 * max(map(abs, start))
-            line = []
-            previous = start
-            for i in range(steps - 1, -1, -1):
-                pos = tuple(round(v * i / steps) for v in start)
-                if pos == previous:
-                    continue
-                x, y = pos
-                crossed = {pos, (previous[0], y), (x, previous[1])} - {start}
-                if not crossed.issubset(free):
-                    break
-                line.append(pos)
-                previous = pos
-            else:
-                self.path = line
-                return self.path
+        # Commit to an observable corridor until the goal is reached, mapped
+        # or blocked. New observations can invalidate it on every scan.
+        explore = target is None
+        if not explore:
+            self.destination = None
+        if explore and self.destination in free:
+            x, y = self.destination
+            if hypot(x - start[0], y - start[1]) >= 4 and self.unknown(x, y):
+                target = self.destination
+        if target is not None and start != target:
+            direct = corridor(start, target, free)
+            if direct:
+                self.path = direct
+                return direct
         queue = [(0, start)]
         parent = {start: None}
         cost = {start: 0}
@@ -171,25 +187,42 @@ class Grid:
                     candidates.append((d + error, pos))
             elif d >= 3 and any(k not in self.odds for k in neighbours):
                 turn = abs(angle(atan2(x - start[0], start[1] - y) - self.yaw))
-                candidates.append((0.18 * d + 3.5 * turn + min(self.visits[pos], 10), pos))
+                # Prefer useful sight lines over nearby gaps between depth rays.
+                fresh = self.unknown(x, y)
+                visited = sum(min(3, self.visits[x + i, y + j]) for i, j in NEAR)
+                gain = 0.17 * fresh + 0.32 * min(14, d)
+                cost_to_view = 0.12 * d + 3.9 * turn + 0.22 * visited
+                candidates.append((cost_to_view - gain, pos))
             for k in neighbours:
                 if k in free and d + 1 < cost.get(k, 1e9):
                     parent[k] = pos
                     cost[k] = d + 1
                     heapq.heappush(queue, (d + 1, k))
         self.path = []
+        if explore and target is not None and not candidates:
+            self.destination = None
+            return self.plan()
         if candidates:
             end = min(candidates)[1]
+            if explore:
+                self.destination = end
+            shortcut = corridor(start, end, free)
+            if shortcut:
+                self.path = shortcut
+                return self.path
             while end != start:
                 self.path.append(end)
                 end = parent[end]
             self.path.reverse()
         return self.path
 
+    def unknown(self, x, y):
+        return sum((x + i, y + j) not in self.odds for i, j in NEAR)
+
     def route(self):
         if not self.path:
             return None
-        look = self.path[min(2, len(self.path) - 1)]
+        look = self.path[min(4 if self.destination else 2, len(self.path) - 1)]
         x, y = np.array(look) * STEP - self.xy
         return angle(atan2(x, -y) - self.yaw)
 

@@ -37,15 +37,16 @@ VIEW = "/groenie/view"
 STATE = "/groenie/state"
 
 
-@lru_cache(maxsize=1)
-def rover_hashes():
+@lru_cache(maxsize=2)
+def rover_hashes(terrain=False):
+    from .locomotion import CHECKPOINT, TERRAIN
+
     return {
         **DIGESTS,
         "masks": MASK_DIGEST,
-        **{
-            name: sha256((ROOT / "model/v07" / (name + ".json")).read_bytes()).hexdigest()
-            for name in ("policy", "rise")
-        },
+        "roll": sha256((ROOT / "model/v16/roll.json").read_bytes()).hexdigest(),
+        "rise": sha256((ROOT / "model/v07/rise.json").read_bytes()).hexdigest(),
+        "policy": sha256((TERRAIN if terrain else CHECKPOINT).read_bytes()).hexdigest(),
     }
 
 
@@ -236,7 +237,9 @@ class Stream:
                 self.path = SceneUpdateChannel("/groenie/path", context=self.context)
             if tick == 0 or self.sample_color != trial.sample_color:
                 self.sample_color = trial.sample_color
-                self.message("scene", scene(stamp, trial.mode, self.sample_color), t)
+                self.message(
+                    "scene", scene(stamp, trial.visual_mode, self.sample_color, trial.seed), t
+                )
             self.send("focus", trial.focus(), t)
             self.points.append(d.qpos[:2].copy())
             self.message("path", trail(self.points, stamp), t)
@@ -291,7 +294,11 @@ class Stream:
                     if trial.mode in ("neural", "rover")
                     else WEIGHTS.get(trial.mode, ""),
                     **(
-                        {"weights_sha256": rover_hashes() if trial.mode == "rover" else DIGESTS}
+                        {
+                            "weights_sha256": rover_hashes(trial.explorer.motor.terrain)
+                            if trial.mode == "rover"
+                            else DIGESTS
+                        }
                         if trial.mode in ("neural", "rover")
                         else {}
                     ),

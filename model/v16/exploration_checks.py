@@ -172,3 +172,63 @@ def test_slow_profile_has_a_distinct_recorded_policy():
     slow = rover_hashes(True)
     assert base["policy"] != slow["policy"]
     assert {k for k in base if base[k] != slow[k]} == {"policy"}
+
+
+def test_return_follows_the_outbound_trail_only_while_a_path_exists():
+    g = Grid()
+    for y in (-0.08, -0.2, -0.4, -0.6, -0.8):
+        g.xy = np.array([0.0, y])
+        g.remember()
+    assert len(g.trail) == 5
+    g.path = [(1, -10)]
+    assert g.route() == pytest.approx(np.pi / 2)
+    g.retracing = True
+    assert abs(g.route()) == pytest.approx(np.pi)
+    g.path.clear()
+    assert g.route() is None
+    g.xy = np.array([0.8, -0.8])
+    g.path = [(10, -11)]
+    assert g.route() == pytest.approx(0.0)
+
+
+def test_resuming_exploration_restores_the_slow_bus_limit():
+    r = object.__new__(Rover)
+    r.returning = False
+    r.grid = Grid()
+    r.slow_bus = True
+    r.motor = SimpleNamespace(moving_speed_limit=0.076)
+    r.cruise_limit = r.motor.moving_speed_limit
+    r.go_home()
+    assert r.grid.retracing and r.motor.moving_speed_limit == 0.065
+    r.go_home()
+    assert not r.grid.retracing and r.motor.moving_speed_limit == r.cruise_limit
+
+
+def test_thin_leg_between_rays_still_blocks_the_hood():
+    g = Grid()
+    leg = np.full((8, 8), -1.0)
+    leg[3:5, 3] = 0.5
+    for _ in range(5):
+        g.observe((0, 0), 0.0, np.eye(3), leg)
+    assert not g.obstructed
+    # Rays can pass either side of a 45 mm leg within the same 80 mm map cell.
+    for _ in range(21):
+        g.observe((0, 0), 0.0, np.eye(3), np.ones((8, 8)))
+    assert g.odds[1, -7] < 0
+    unseen = np.full((8, 8), -1.0)
+    g.observe((0, -0.34), 0.0, np.eye(3), unseen)
+    assert g.obstructed
+    for _ in range(47):
+        g.observe((0, -0.34), 0.0, np.eye(3), unseen)
+    assert g.obstructed
+    g.observe((0, -0.34), 0.0, np.eye(3), unseen)
+    assert not g.obstructed
+
+
+def test_solid_wall_uses_the_regular_map_without_the_extra_brake():
+    g = Grid()
+    scan = np.full((8, 8), 0.5)
+    for _ in range(5):
+        g.observe((0, 0), 0.0, np.eye(3), scan)
+    assert max(g.odds.values()) == 10
+    assert not g.confirmed

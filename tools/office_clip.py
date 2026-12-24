@@ -34,6 +34,13 @@ def main():
     m.vis.map.shadowclip = 15
     m.light_castshadow[0] = 1
     m.vis.headlight.ambient[:] = 0.51
+    if trial.scenario == "person":
+        # A cutaway for the spectator camera only. The sensor still sees all desks.
+        for i in range(m.ngeom):
+            if m.geom(i).name.startswith("office_") and m.geom_pos[i, 0] > 0.35:
+                m.geom_group[i] = 5
+        m.vis.quality.offsamples = 1
+        m.vis.quality.shadowsize = 1024
     cam = mj.MjvCamera()
     cam.type = mj.mjtCamera.mjCAMERA_FREE
     opt = mj.MjvOption()
@@ -58,6 +65,7 @@ def main():
                     t = trial.tick / 100
                     wide = t < 1.8 and not trial.tracker
                     visual.data.mocap_pos[:] = trial.sim.data.mocap_pos
+                    visual.data.mocap_quat[:] = trial.sim.data.mocap_quat
                     visual.data.qpos[:] = trial.sim.data.qpos
                     mj.mj_forward(m, visual.data)
                     m.vis.map.znear = (0.02 if wide else 0.398) / m.stat.extent
@@ -65,7 +73,17 @@ def main():
                     cam.elevation = -43 if wide else -17
                     cam.distance = 11 if wide else 0.76
                     cam.lookat[:] = [0, 0, 0.7] if wide else [*visual.data.qpos[:2], 0.171]
-                    if trial.mode in ("neural", "rover", "discover", "follow"):
+                    if trial.scenario == "person":
+                        # Frame both subjects. Keep the missing walker's space in view.
+                        m.vis.map.znear = 0.03 / m.stat.extent
+                        zoom = np.clip(min(t - 3, 32 - t) / 3, 0, 1)
+                        zoom = zoom**2 * (3 - 2 * zoom)
+                        cam.azimuth = 151 + 10 * zoom
+                        cam.elevation = -11
+                        cam.distance = 3.1 - 1.16 * zoom
+                        x, y = visual.data.qpos[:2]
+                        cam.lookat[:] = [x, y - 0.52, 0.81 - 0.38 * zoom]
+                    elif trial.mode in ("neural", "rover", "discover", "follow"):
                         m.vis.map.znear = 0.03 / m.stat.extent
                         cam.azimuth = 19
                         cam.elevation = -12
@@ -82,7 +100,8 @@ def main():
                     renderer.scene.flags[mj.mjtRndFlag.mjRND_FOG] = 0
                     frame = Image.fromarray(renderer.render())
                     draw = ImageDraw.Draw(frame)
-                    draw.rounded_rectangle((24, 23, 349, 72), 9, fill="#183530")
+                    label_width = max(349, 220 + draw.textlength(name, font=small))
+                    draw.rounded_rectangle((24, 23, label_width, 72), 9, fill="#183530")
                     draw.text((40, 36), f"Groenie   /   {version}", font=font, fill="white")
                     draw.text((202, 39), name, font=small, fill="#d2ff3f")
                     draw.rounded_rectangle((861, 574, 1128, 625), 9, fill="#183530")

@@ -32,13 +32,19 @@ Select **Original** or **Layout 00** through **Layout 99** in Free roam. Changin
 make rover SEED=42 DELAY=16
 make rover-suite WORKERS=8
 make rover-suite COUNT=6 TRIAL_SECONDS=150 HOME_AT=28 WORKERS=4
+make rover-suite SEED=42 COUNT=6 TRIAL_SECONDS=240 HOME_AT=60 WORKERS=4
 ```
 
 The suite runs seeds 0–99 for 60 seconds each, rotating the simulated bus delay through 16, 20 and 24 ms. Use `SEED` to change the first seed. A home trial requests a return at `HOME_AT` seconds. It requires at least 40 cm of outbound travel, a stable stop and a final error within 25 cm. The runner writes one row per trial to `build/office/layouts.jsonl`. A fall, contact or missed return produces a nonzero exit. The fast camera renders 160 × 90 pixels every 300 ms. The suite disables remote planning and the optional human detector. To run with 640 × 360 images at 10 Hz, pass `--full-camera` to `python -m tools.rover_suite` in the lab environment.
 
 **Distance** sums the straight segments between positions sampled once per second. A pivot can add some distance. **Turning time** counts the Turn, Orient and Find path states. **Surveyed** counts reachable 10 cm grid cells crossed by low depth rays. The evaluator flood-fills the floor from the start, excluding obstacles with a 12 cm clearance radius and 33 cm height. A cell can be surveyed from across the room. The controller only receives its own estimated map. Neither the layout seed nor the evaluator’s positions enter the policy.
 
-In [100 one-minute trials and six return tests](office-trials.csv), Groenie finished every run without a fall or collision. Across layouts 00–99 the median path was 2.74 m, the median farthest distance from the start was 2.08 m and the median turning time was 18.5%. On layouts 00–05 we also requested a return after 28 seconds. Peak displacement before the request ranged from 0.99 to 1.78 m. The final error ranged from 12.1 to 19.2 cm.
+Groenie finished [100 one-minute trials and 12 return tests](office-trials.csv) without a fall or collision. Across layouts 00–99 the median path was 2.74 m, the median farthest distance from the start was 2.08 m and the median turning time was 18.1%.
+
+| Layouts | Return request | Peak displacement before request | Final error | Within 25 cm |
+| --- | ---: | ---: | ---: | ---: |
+| 00–05 | 28 s | 0.99–1.78 m | 16.9–22.6 cm | 6/6 |
+| 42–47 | 60 s | 1.87–3.15 m | 12.2–24.6 cm | 6/6 |
 
 At 20 ms, a [four-minute run](free-roam.csv) with the full camera covered 7.61 m and spent 16.9% of its time turning. During v12 development a separate 15-minute run with the fast camera and repeated object presentations covered 32.01 m, surveyed 96.6% of the reachable area and spent 25.5% of its time turning. The long run missed the 20% turning target.
 
@@ -73,6 +79,12 @@ At 20 ms, a [four-minute run](free-roam.csv) with the full camera covered 7.61 m
 Inspect `/groenie/ppo`, `/groenie/neural`, `/groenie/objects`, `/groenie/map`, `/groenie/eye` and `/groenie/state` in Foxglove. The `/groenie/experiment` channel records the scenario, layout seed (−1 for the original), gait profile and weight fingerprints. The walking reports are `build/office/v07.json`, `build/office/v16.json` and `build/office/thresholds.json`. The endurance runner writes 30-second samples to `build/office/endurance-20.jsonl`. Use `DELAY=16` or `DELAY=24` for the other servo settings.
 
 The robot measures displacement while it turns. When repeated pivots accumulate more than 3.7 radians within 22 cm, the planner temporarily gives up the blocked route. It picks a consistent turn direction, checks the floor and corridor again and resumes frontier planning once it has moved clear. The `detours` counter in the state stream shows how often this happens.
+
+On the way out, Groenie records a position estimate every 14 cm. On the way home it steers toward earlier points on that trail while the grid has a path. Outside the trail it follows the grid route. The slow bus profile limits return speed to 6.5 cm/s.
+
+One failure involved a 45 mm desk leg. Successive depth rays passed on either side of the leg and marked its 80 mm map cell as free. A separate brake now remembers isolated obstacles for seven seconds after repeated hits. It checks a 20 cm wide strip in front of the hood. A post that never returned a reading can still escape detection.
+
+Run `make office-clip SCENARIO=person` after Isaac setup to save `build/office/person.mp4`. The external view hides the desks nearest the spectator camera. The inset shows the head camera with the complete scene.
 
 ### Development measurements
 

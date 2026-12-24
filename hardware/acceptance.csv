@@ -1,15 +1,23 @@
 Stage,Test,Record,State
 01,90 insert gauge,Chosen bore and cooled pull or twist result,UNTESTED
 02,91 horn gauge,Pitch and screw projection in mm,UNTESTED
+02a,92 and 93 case samples,Case A and B step depths and head diameter and shoulder thickness,UNTESTED
+02b,94 link disc,Measured screw projection including washer and uncertainty at all four holes,UNTESTED
+02c,95 nest,Cable latch access and restraint and clearance to shaft and idler,UNTESTED
 03,20 21 23 24 brackets,Hole spacing and head clearance in mm,UNTESTED
+03a,20 to 25L with four 98 blanks,Washer seating and tool access and real connector clearance at each position,UNTESTED
 04,09 to 11 shutter,Unpowered minimum gap and travel degrees,UNTESTED
 05,20 to 29 frame,Fastener access and leg/neck travel with slack,UNTESTED
+05a,Moving harness,Route mock-up length and bend and slack at both limits per axis in loom.csv,UNTESTED
 06,30 to 34 face,USB plug clearance and lens center x z,UNTESTED
 07,Supply disconnected from load,Polarity voltage current limit and cutoff test,UNTESTED
 08,Face electronics,3V3 droop and LED current and thermal rise,UNTESTED
 09,Depth and camera,Aperture occlusion and left/right mapping,UNTESTED
 10,Single unloaded actuator,ID voltage position error temperature current,UNTESTED
 11,Supported fixture,D2 release USB loss watchdog and physical cutoff,UNTESTED
+11a,USB sensors without motors,IMU orientation and bias and D2 and D3 independent release,UNTESTED
+11b,96 and 97 force coupons,Record both ADC curves on loading and unloading and variation across repeats,UNTESTED
+11c,Instrumented foot,Load transfer and overload stop and tail exit under single support,DESIGN REQUIRED
 12,Each axis,Zero sign endpoints and connector clearance in axes.csv,UNTESTED
 13,Jaw after loose-axis test,Minimum running gap and stall-free smile,UNTESTED
 14,Updated inertia,Actual print and wiring mass and center by link,UNTESTED

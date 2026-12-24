@@ -19,7 +19,8 @@ def build():
     shutil.copyfile(ROOT / "groenie/viewer.js", OUT / "viewer.js")
     for name in ("assembly.jpg", "free-roam.svg", "free-roam.csv", "office-trials.csv"):
         shutil.copyfile(ROOT / "docs" / name, OUT / name)
-    shutil.copyfile(ROOT / "build/Groenie-v01.zip", OUT / "Groenie-v01.zip")
+    for archive in ("Groenie-v01.zip", "Groenie-first-build.zip"):
+        shutil.copyfile(ROOT / "build" / archive, OUT / archive)
     shutil.copyfile(ROOT / "build/C10/Groenie-v01.glb", OUT / "Groenie-v01.glb")
     # Keep the model downloads and training dependencies out of the Pages job.
     # Run make site-motion to refresh the recorded poses with the Isaac actors.

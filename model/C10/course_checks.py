@@ -29,3 +29,27 @@ def test_range_loss(fail_at):
     result = navigate(sim)
     assert result["events"] == (["brake"] if fail_at else [])
     assert abs(sim.data.qpos[1]) < 0.25
+
+
+def test_drive_trace_includes_impacts_between_actions():
+    import io
+
+    from groenie.c10 import PROFILE
+    from groenie.walking import Gait, trial
+    from tools.walk import drive_trace, summarize_drive
+
+    sim = bench_sim()
+    sim.watch_contacts = True
+    output = io.StringIO()
+    samples = drive_trace(sim, output)
+    result = trial(sim, Gait.load(PROFILE), 4)
+    report = summarize_drive(sim, samples)
+    output.seek(0)
+    rows = np.loadtxt(output, delimiter=",", skiprows=1)
+    assert len(rows) == report["samples"] == round(sim.data.time / sim.model.opt.timestep)
+    assert np.allclose(np.diff(rows[:, 0]), sim.model.opt.timestep)
+    assert np.allclose(rows[:, 4:7].sum(axis=1), rows[:, 7])
+    assert np.min(rows[:, 4:]) >= 0
+    assert report["peak_draw_A"] == max(rows[:, 7])
+    assert report["peak_foot_N"] == pytest.approx(sim.peak_load)
+    assert report["peak_foot_N"] > result.peak_load_n

@@ -36,6 +36,7 @@ class Simulation:
             raise ValueError("MJCF and firmware axis map or HOME disagree")
         self.motors = Motors(self, drive) if drive is not None else None
         self.watch_contacts = False
+        self.on_drive_step = None
         self.reset()
 
     def reset(self):
@@ -103,6 +104,8 @@ class Simulation:
             for _ in range(self.substeps):
                 self.motors.apply(self.model, self.data, self.controller.target)
                 mj.mj_step(self.model, self.data)
+                if self.on_drive_step is not None:
+                    self.on_drive_step(self)
                 # Catch short contacts with group 1 obstacles between controller ticks.
                 if self.watch_contacts and self.data.ncon:
                     self.peak_load = max(self.peak_load, *self.data.sensordata[-2:])

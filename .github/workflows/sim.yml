@@ -55,6 +55,7 @@ jobs:
             build/demo/
             build/motion.csv
             build/walk/trace.csv
+            build/walk/loads.csv
             build/walk/report.json
             build/office/benchmark.json
             build/office/tests.xml
@@ -85,7 +86,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: groenie-v01
-          path: build/Groenie-v01.zip
+          path: |
+            build/Groenie-v01.zip
+            build/Groenie-first-build.zip
           retention-days: 14
           if-no-files-found: error
 
@@ -109,7 +112,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: groenie-pages-kit
-          path: build/Groenie-v01.zip
+          path: |
+            build/Groenie-v01.zip
+            build/Groenie-first-build.zip
           retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

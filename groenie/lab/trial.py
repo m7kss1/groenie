@@ -5,7 +5,7 @@ from math import atan2, degrees
 import numpy as np
 
 from ..c10 import PROFILE, bench_sim
-from ..desk import Desk
+from ..firmware import TICK, Command
 from ..media import Cameras
 from ..walking import PERIOD, SETTLE, Gait
 from .explore import MOBILE, Explorer
@@ -22,6 +22,35 @@ MODES = ("observe", "gait", *WEIGHTS)
 SCENARIOS = ("office", *VISION, *MOBILE)
 
 
+class CalibrationBall:
+    """Slide the target on its rail. Only camera measurements can steer the head."""
+
+    def __init__(self, eye):
+        self.eye = eye
+        self.destination = float(eye.sim.model.geom("ball").pos[0])
+        self.bearing = None
+        self.observed_at = -1.0
+        eye.sim.autonomous = False
+
+    def move(self):
+        self.destination *= -1
+
+    def step(self, tick):
+        sim = self.eye.sim
+        x = sim.model.geom("ball").pos[0]
+        if x != self.destination:
+            x += np.clip(self.destination - x, -0.18 * TICK, 0.18 * TICK)
+            for name in ("ball", "stand"):
+                sim.model.geom(name).pos[0] = x
+        if tick % 20 == 0:
+            self.bearing = self.eye.ball_bearing()
+            self.observed_at = sim.data.time
+            if self.bearing is not None:
+                sim.set_command(Command("idle", *self.bearing), restart=False)
+        sim.advance()
+        return "Tracking" if self.bearing is not None else "Lost"
+
+
 class Trial:
     def __init__(self, mode, networks, *, speed=0.1, delay=20, live=False):
         if (
@@ -31,7 +60,7 @@ class Trial:
         ):
             raise ValueError("Invalid trial settings")
         if live and mode not in ("observe", *SCENARIOS):
-            raise ValueError("Use a standing desk or an office episode for live mode")
+            raise ValueError("Use ball tracking or an office episode for live mode")
         self.mode = mode
         self.presented = False
         self.sample_color = SAMPLE_COLOR
@@ -58,7 +87,7 @@ class Trial:
         self.start = s.data.qpos[:2].copy()
         self.walker = Walker(s, networks[mode]) if mode in WEIGHTS else None
         self.gait = None if mode in ("neural", "rover") else Gait.load(PROFILE)
-        self.patrol = self.tracker = self.explorer = None
+        self.ball = self.patrol = self.tracker = self.explorer = None
         if mode == "office":
             s.watch_contacts = True
             self.patrol = Patrol(self.gait, self.home)
@@ -75,7 +104,7 @@ class Trial:
             )
             move_props(s, mode, 0)
         elif mode == "observe":
-            s.desk = Desk(self.eye)
+            self.ball = CalibrationBall(self.eye)
         else:
             # A distant calibration card gives the eye a landmark beyond the test lane.
             s.model.geom_pos[s.model.geom_group == 1, 1] -= 2.8
@@ -96,11 +125,10 @@ class Trial:
         if self.recovery:
             self.phase = "Get up"
             self.recovery.step(s, self.home)
-        elif s.desk:
+        elif self.ball:
             if not self.live and self.tick in (300, 780):
-                s.desk.event("move_ball")
-            s.advance()
-            self.phase = s.desk.pet.attention
+                self.ball.move()
+            self.phase = self.ball.step(self.tick)
         elif self.tracker:
             move_props(s, self.mode, self.tick / 100)
             if self.tick % 10 == 0:
@@ -158,7 +186,7 @@ class Trial:
         elif s.environment_contact:
             self.result = "Office contact"
         elif self.tick == self.duration:
-            if s.desk or self.tracker:
+            if self.ball or self.tracker:
                 self.result = "Complete"
             else:
                 self.result = "Settled" if self.quiet >= 15 else "Still moving"

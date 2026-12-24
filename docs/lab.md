@@ -1,6 +1,6 @@
 # Groenie Lab
 
-The v01 lab runs one free-base MuJoCo simulation. The browser, Foxglove SDK and MCAP writer observe the same clock, robot and sensor samples. The earlier desk studio and the public Pages site remain separate. The lab has no motor bus, microphone, task runner or connection to a physical robot.
+The v01 lab runs one free-base MuJoCo simulation. The browser, Foxglove SDK and MCAP writer observe the same clock, robot and sensor samples. The lab has no motor bus, microphone, task runner or connection to a physical robot.
 
 ## Start
 
@@ -16,10 +16,10 @@ Open [the dashboard](http://127.0.0.1:8766/) or use the printed Tailscale URL. O
 
 ## Try a run
 
-1. **Move ball** slides the orange target in the live desk scene. The controller measures its bearing from rendered RGB. Press **Run & record** with **Track the ball** selected to repeat the same two target movements in a 12 s trial. Person recognition and tracking arbitrary objects remain future work.
+1. **Move ball** slides the orange target on the calibration rail. The controller measures its bearing from rendered RGB. Press **Run & record** with **Track the ball** selected to repeat the same two target movements in a 12 s trial.
 2. Select **Groenie · Fitted gait** for a baseline. This reproduces the [fitted v01 profile](../model/C10/walk.json) for 20 cycles. It has a fixed stride and no speed input.
 3. Select **Microduck · Alpha Walk** or **Microduck · VelStand**, then try a forward request of 0, 0.1 or 0.2 m/s. Keep the 20 ms drive delay for the first comparison. Change it to 16 or 24 ms to measure sensitivity. The distant test card gives the eye a landmark. The walking policies receive no object coordinates or camera frames.
-4. Use **Stop recording** to end a trial early. A completed trial returns to the live desk after two seconds. **Play** reads the actual MCAP, so pausing or scrubbing a replay does not rerun physics. Share the browser URL while replaying to open that recording directly on another machine with access to the lab.
+4. Use **Stop recording** to end a trial early. A completed trial returns to the live calibration scene after two seconds. **Play** reads the actual MCAP, so pausing or scrubbing a replay does not rerun physics. Share the browser URL while replaying to open that recording directly on another machine with access to the lab.
 
 The walking tests hold HOME for 300 ms, run for 9.6 s and allow 1.5 s to stop. ONNX trials keep the same network active while commanding zero speed. A tilt over 45° or a base height below 75 mm stops the run. *Settled* means the final 150 ms had both feet above 1 N, base speed under 0.01 m/s and angular speed under 0.1 rad/s. Check displacement, heading and the number of clipped control ticks as well. A stationary controller can pass the stop test while ignoring a motion request.
 
@@ -33,7 +33,7 @@ Use **Layout** to download the [panel configuration](../groenie/lab/layout.json)
 | --- | ---: | --- |
 | `eye` | 5 Hz | 640 × 360 JPEG, foxglove.CompressedImage |
 | `tof`, `depth` | 5 Hz | 64 ranges in metres in row order, −1 for no return, and an 8 × 8 RGB preview |
-| `tracking` | 5 Hz | In the ball scene, latest RGB detection, observation time, angles, interest and attention. Ignore angles when visible is false |
+| `tracking` | 5 Hz | In the ball scene, latest RGB detection, observation time, yaw and pitch. Ignore angles when visible is false |
 | `imu` | 50 Hz | Trunk and head accelerometers in m/s² and gyros in rad/s |
 | `joints` | 50 Hz | All 15 angles, requested targets, delayed and clipped targets, torques and input currents |
 | `policy` | 50 Hz during inference | 61 inputs and 14 named, unscaled joint offsets in rad |
@@ -53,7 +53,7 @@ make lab-test
 
 Modes are `all`, `observe`, `gait`, `velstand` and `alpha_walking`. Weights are verified against pinned SHA-256 values before loading. The offline checks use a synthetic network, actual MuJoCo, an SDK socket and a decoded MCAP file. To rerun offline after setup, use `uv run --offline --locked --extra lab python -m groenie.lab record`.
 
-The lab lists the latest 30 completed runs in `build/lab/runs/`. Each has a UTC identifier, an MCAP file and a JSON summary. A recording only becomes available after the writer closes. An interrupted write may leave a `.partial` file. No recording is deleted automatically. The live desk does not record until requested. A new recording requires 1 GB of available disk space.
+The lab lists the latest 30 completed runs in `build/lab/runs/`. Each has a UTC identifier, an MCAP file and a JSON summary. A recording only becomes available after the writer closes. An interrupted write may leave a `.partial` file. No recording is deleted automatically. The live calibration scene does not record until requested. A new recording requires 1 GB of available disk space.
 
 ## User service on Linux
 

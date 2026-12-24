@@ -75,8 +75,8 @@ def application(lab, mesh, hosts, ws_port):
                 lab.begin(mode, speed, delay)
             elif action == "stop" and lab.writer:
                 lab.finish("Stopped")
-            elif action == "ball" and lab.trial.live:
-                lab.trial.sim.desk.event("move_ball")
+            elif action == "ball" and lab.trial.live and lab.trial.ball:
+                lab.trial.ball.move()
             else:
                 raise ValueError("Action unavailable in this mode")
             return JSONResponse({"id": lab.run_id})

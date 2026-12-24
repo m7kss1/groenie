@@ -244,8 +244,8 @@ class Stream:
                 CompressedImage(timestamp=stamp, frame_id="head", format="jpeg", data=self.jpeg),
                 t,
             )
-            if sim.desk:
-                detector = sim.desk
+            if trial.ball:
+                detector = trial.ball
                 yaw, pitch = detector.bearing or (0, 0)
                 self.send(
                     "tracking",
@@ -253,9 +253,7 @@ class Stream:
                         "visible": detector.bearing is not None,
                         "yaw_deg": yaw,
                         "pitch_deg": pitch,
-                        "observed_s": -1 if detector.observed_at is None else detector.observed_at,
-                        "interest": detector.pet.interest(d.time),
-                        "attention": detector.pet.attention,
+                        "observed_s": detector.observed_at,
                     },
                     t,
                 )

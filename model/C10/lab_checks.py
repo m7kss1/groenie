@@ -306,3 +306,25 @@ def test_detector_ignores_distractor_and_needs_pixels():
     image[150:171, 300:321] = [36, 85, 245]
     assert detect(image, blue=True) == (310, 160)
     assert detect(image, blue=False) == (210, 40)
+
+
+def test_ball_rail_steers_from_pixels_only(monkeypatch):
+    trial = Trial("observe", {}, live=True)
+    try:
+        for _ in range(160):
+            trial.step(None)
+        assert trial.sim.command.yaw < -14
+        with monkeypatch.context() as patch:
+            patch.setattr(trial.eye, "ball_bearing", lambda: None)
+            trial.ball.move()
+            for _ in range(220):
+                trial.step(None)
+            assert trial.sim.model.geom("ball").pos[0] > 0.15
+            assert trial.phase == "Lost"
+            assert trial.sim.command.yaw < -14
+        for _ in range(120):
+            trial.step(None)
+        assert trial.phase == "Tracking"
+        assert trial.sim.command.yaw > 14
+    finally:
+        trial.close()

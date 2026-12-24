@@ -143,7 +143,7 @@ Pose perform(GroenieState &s, const GroenieInput &in) {
             break;
         }
         case REST: {
-            // A quiet desk posture. The attention policy chooses when to look up.
+            // Hold a quiet posture between gaze commands.
             if (in.autonomous) {
                 p.reach += .012f*breath;
                 p.drop_mm += .54f*breath;

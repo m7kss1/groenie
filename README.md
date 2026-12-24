@@ -11,7 +11,7 @@ These commands assume Ubuntu x86-64 with [uv](https://docs.astral.sh/uv/) instal
 ```bash
 sudo apt-get update
 sudo apt-get install -y git curl build-essential cmake libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglfw3
-git clone --branch feature/v04-autonomy https://github.com/m7kss1/groenie.git
+git clone https://github.com/m7kss1/groenie.git
 cd groenie
 make isaac-setup rover
 ```
@@ -40,11 +40,4 @@ The [Rover guide](docs/rover.md) covers CPU setup, models, measurements and [har
 
 [Run with NVIDIA Cosmos and Nemotron](docs/autonomy.md) · [Walking tests](docs/autonomy.md#walking-tests)
 
-## Other modes
-
-- `make lab` — [Walking lab on localhost:8766](http://127.0.0.1:8766/). Compare gaits and replay trials.
-- `make sim` — [Desk pet on localhost:8765](http://127.0.0.1:8765/). Offer a virtual hand or trigger task reactions.
-
-![Local MuJoCo studio](docs/studio.png)
-
-[3D preview](https://m7kss1.github.io/groenie/) · [Office guide](docs/office.md) · [Lab guide](docs/lab.md) · [Hardware](hardware/README.md)
+[Walking lab](docs/lab.md) · [3D preview](https://m7kss1.github.io/groenie/) · [Office guide](docs/office.md) · [Hardware](hardware/README.md)

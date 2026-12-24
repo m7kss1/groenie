@@ -22,7 +22,6 @@ help:
 	@echo "make lab — Launch v01 Lab and Foxglove locally, add TAILNET=1 to share"
 	@echo "make lab-record — Record all four experiments to build/lab/runs"
 	@echo "make lab-test — Check recording, replay and policy handling without downloading weights"
-	@echo "make desk-clip — Render a v01 desk companion session in MuJoCo"
 	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in v01 MuJoCo"
 	@echo "make hardware-kit — Generate and check the v01 fit kit, assembly and digital twin"
 	@echo "make hardware-fw — Compile OpenRB and XIAO firmware without flashing"
@@ -139,10 +138,6 @@ navigate: hardware-model
 
 navigate-clip: hardware-model
 	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.avoidance
-
-.PHONY: desk-clip
-desk-clip: hardware-model
-	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.desk_clip
 
 .PHONY: lab lab-models lab-record lab-test
 LAB = uv run --locked --extra lab python -m groenie.lab

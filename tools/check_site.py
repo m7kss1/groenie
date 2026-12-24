@@ -94,6 +94,7 @@ def verify(base):
             assert {"01-Fit.3mf", "02-LeftLeg.3mf", "hardware/first-build.md"} <= set(
                 kit.namelist()
             )
+            assert kit.read("Left-leg.glb").startswith(b"glTF")
             assert "STL/01_Hood.stl" not in kit.namelist()
         assert not errors, errors
         browser.close()

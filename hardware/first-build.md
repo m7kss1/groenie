@@ -43,7 +43,7 @@ The build produces 30 interfaces, four holes each. The dimensions describe trial
 
 ## Plate 02 / Mock up the left leg
 
-Print `02-LeftLeg.3mf` only after the fit checks. Review supports on 20, 21, 22 and 25. This plate includes six body parts and four copies of 98. Keep the six body parts if they pass. The four alignment blocks have a fixed Ø16 output and loose pin holes. They omit the idler, connectors, motion and threads. Use soft restraints and blunt alignment pins on printed blocks only. Orient the block by its output disc. A fixed block may need to stay loose at an angled joint.
+Open `Left-leg.glb` to see the brackets in green, four stationary blanks in grey and the real knee motor envelope in lime. Print `02-LeftLeg.3mf` only after the fit checks. Review supports on 20, 21, 22 and 25. This plate includes six body parts and four copies of 98. Keep the six body parts if they pass. The four alignment blocks have a fixed Ø16 output and loose pin holes. They omit the idler, connectors, motion and threads. Use soft restraints and blunt alignment pins on printed blocks only. Orient the block by its output disc. A fixed block may need to stay loose at an angled joint.
 
 | ID | Joint | Case on | Horn on |
 | ---: | --- | --- | --- |

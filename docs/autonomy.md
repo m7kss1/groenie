@@ -2,6 +2,8 @@
 
 The physical design stays at v01. The controller versions below all use the same free-standing MuJoCo body and XL330 simulation. No commands go to hardware.
 
+The current default for `make nvidia` is [Rover v11](rover.md). Use `make nvidia SCENARIO=neural` to reproduce v06.
+
 ## Run locally
 
 Follow the [Ubuntu setup](../README.md#quick-start). Open [Studio](http://127.0.0.1:8768/) after starting one of these commands. Switch experiments from the top bar. **Record** saves the state, camera, contacts, joints and poses to MCAP. **Results** opens the replay.

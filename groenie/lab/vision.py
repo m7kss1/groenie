@@ -22,7 +22,7 @@ class Stimulus:
 
 
 def props(mode):
-    if mode in ("discover", "neural"):
+    if mode in ("discover", "neural", "rover"):
         # Static floor objects. Only the simulator and renderer know their poses.
         return [
             Stimulus("prop_a", "f7c018", (0.18,) * 3, (0.225, -0.77, 0.09), "sphere"),

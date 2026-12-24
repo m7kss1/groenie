@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .learn import Course, Episode
+from .locomotion import Locomotion
 from .stride import weights
 
 
@@ -50,8 +51,10 @@ def evaluate(task):
         course,
         weights() if version == "v03" else None,
         baseline=version == "v01",
-        neural=version == "v06",
+        neural=version in ("v06", "v07"),
     )
+    if version == "v07":
+        sim.motor = Locomotion(sim.sim)
     result = sim.run(20)
     return dict(
         test=name,
@@ -77,8 +80,9 @@ def main():
         action="store_true",
         help="Evaluate v06 with the downloaded Isaac Lab checkpoints",
     )
+    parser.add_argument("--rover", action="store_true")
     args = parser.parse_args()
-    versions = ("v06",) if args.neural else ("v01", "v02", "v03")
+    versions = ("v07",) if args.rover else ("v06",) if args.neural else ("v01", "v02", "v03")
     with ProcessPoolExecutor(args.workers) as pool:
         rows = list(pool.map(evaluate, [(n, c, v) for n, c in courses() for v in versions]))
     for version in versions:
@@ -97,7 +101,7 @@ def main():
     partial = args.output.with_suffix(".partial")
     partial.write_text(json.dumps(rows, indent=2) + "\n")
     partial.replace(args.output)
-    if args.neural and any(not r["passed"] for r in rows if r["test"] == "level"):
+    if (args.neural or args.rover) and any(not r["passed"] for r in rows if r["test"] == "level"):
         raise SystemExit("Neural gait failed a level course")
 
 

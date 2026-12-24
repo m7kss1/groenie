@@ -14,7 +14,7 @@ from .patrol import office_gait
 from .stride import Stride, bound, weights
 from .vision import Tracker
 
-MOBILE = ("v02", "v03", "explore", "follow", "discover", "neural")
+MOBILE = ("rover", "v02", "v03", "explore", "follow", "discover", "neural")
 
 
 class Visits:
@@ -76,7 +76,7 @@ class MotionLimits:
     def command(self, motor, speed, rate, yaw, pitch):
         motor.correct_gravity()
         if speed:
-            rate = bound(rate, 0.10)
+            rate = bound(rate, getattr(motor, "moving_turn_limit", 0.10))
         stopped = not (speed or rate)
         pivot = abs(motor.speed - speed) > 0.05 and (not speed or not motor.speed)
         if motor.power and (stopped or pivot or abs(motor.turn - rate) > 0.24):
@@ -87,7 +87,7 @@ class MotionLimits:
             speed = rate = 0.0
         if speed or rate:
             # Tuck the heavy head closer to the body while moving.
-            speed = min(speed, 0.086)
+            speed = min(speed, getattr(motor, "moving_speed_limit", 0.086))
             rate = bound(rate, 0.16)
             yaw = bound(yaw, 0.16)
             pitch = max(0.075, min(0.22, pitch))
@@ -286,12 +286,15 @@ class Explorer:
             self.speed, self.rate, yaw, pitch = self.limits.command(
                 c, self.speed, self.rate, yaw, pitch
             )
-        q = c.targets(self.speed, self.rate, yaw, pitch)
+        q = self.targets(c, yaw, pitch)
         if c.recovering:
             self.phase = "Balance"
         self.visits.advance(sim.model, c.attitude, d.qpos[7:], (left, right))
         self.tick += 1
         sim.step_targets(q)
+
+    def targets(self, c, yaw, pitch):
+        return c.targets(self.speed, self.rate, yaw, pitch)
 
     def state(self):
         advisor = self.advisor

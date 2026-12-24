@@ -200,7 +200,11 @@ class Discovery:
                 if self.goal.target:
                     previous += f"_{self.goal.target}"
             self.started = tick
-            self.pending = _POOL.submit(discover, items, clearance, previous)
+            self.pending = (
+                _POOL.submit(discover, items, clearance, previous, self.context)
+                if getattr(self, "context", "")
+                else _POOL.submit(discover, items, clearance, previous)
+            )
 
     def command(self, tick, heading, clearance):
         if not self.enabled or self.status in ("Local fallback", "Vision offline"):

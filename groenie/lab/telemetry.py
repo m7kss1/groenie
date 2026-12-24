@@ -4,6 +4,8 @@ import base64
 import json
 import time
 from collections import deque
+from functools import lru_cache
+from hashlib import sha256
 
 import foxglove as fg
 import numpy as np
@@ -25,7 +27,9 @@ from foxglove.messages import (
 from mcap.reader import make_reader
 from mcap_protobuf.decoder import DecoderFactory
 
+from .. import ROOT
 from .neural import DIGESTS
+from .perception import DIGEST as MASK_DIGEST
 from .policy import REVISION, WEIGHTS
 
 EYE = "/groenie/eye"
@@ -33,11 +37,23 @@ VIEW = "/groenie/view"
 STATE = "/groenie/state"
 
 
+@lru_cache(maxsize=1)
+def rover_hashes():
+    return {
+        **DIGESTS,
+        "masks": MASK_DIGEST,
+        **{
+            name: sha256((ROOT / "model/v07" / (name + ".json")).read_bytes()).hexdigest()
+            for name in ("policy", "rise")
+        },
+    }
+
+
 def schema(value):
     if isinstance(value, dict):
         return {"type": "object", "properties": {k: schema(v) for k, v in value.items()}}
-    if isinstance(value, list):
-        return {"type": "array", "items": schema(value[0])}
+    if isinstance(value, (list, tuple)):
+        return {"type": "array", "items": schema(value[0]) if value else {}}
     if isinstance(value, bool):
         return {"type": "boolean"}
     return {"type": "string" if isinstance(value, str) else "number"}
@@ -140,7 +156,35 @@ class Stream:
         t = self.clock(trial)
         state = trial.state()
         self.send("state", state, t)
-        if trial.mode == "neural" and trial.explorer.motor.count:
+        if trial.mode == "rover" and tick % 10 == 0:
+            walk = trial.explorer.motor
+            mem = trial.explorer.discovery
+            self.send(
+                "objects",
+                {
+                    "tracks": [
+                        {
+                            "id": o.key,
+                            "label": o.label,
+                            "name": o.name,
+                            "box_px": list(o.box),
+                            "depth_m": o.depth if o.depth is not None else -1.0,
+                            "bearing_rad": o.bearing,
+                        }
+                        for o in mem.objects.values()
+                        if o.hits >= 3 and o.last == mem.latest
+                    ]
+                },
+                t,
+            )
+            self.send(
+                "ppo",
+                {"skill": walk.skill, "action": walk.actions.tolist(), "goal": walk.goal.tolist()},
+                t,
+            )
+        if trial.mode == "rover" and tick % 50 == 0:
+            self.send("map", trial.explorer.grid.packet(), t)
+        if trial.mode in ("neural", "rover") and trial.explorer.motor.count:
             walk = trial.explorer.motor
             self.send(
                 "neural",
@@ -243,9 +287,13 @@ class Stream:
                     "body": state["model"],
                     "controller": trial.mode,
                     "sha256": DIGESTS["walk"]
-                    if trial.mode == "neural"
+                    if trial.mode in ("neural", "rover")
                     else WEIGHTS.get(trial.mode, ""),
-                    **({"weights_sha256": DIGESTS} if trial.mode == "neural" else {}),
+                    **(
+                        {"weights_sha256": rover_hashes() if trial.mode == "rover" else DIGESTS}
+                        if trial.mode in ("neural", "rover")
+                        else {}
+                    ),
                     "revision": REVISION if trial.walker else "",
                     "physics_s": sim.model.opt.timestep,
                     "delay_ms": trial.delay,

@@ -1,7 +1,9 @@
 """USB-only acquisition and single-servo fixture control. Requires pyserial."""
 
 import argparse
+import csv
 import io
+import math
 import time
 from pathlib import Path
 
@@ -44,6 +46,23 @@ def depth(port):
     raise RuntimeError("Depth sensor timed out")
 
 
+def reference(port, axis, offset, path):
+    if not math.isfinite(offset) or abs(offset) > math.pi:
+        raise ValueError("Invalid reference angle")
+    port.write(f"T{axis:02d}\n".encode())
+    data = line(port).split()
+    if len(data) != 6 or data[0] != "SAMPLE":
+        raise RuntimeError("Axis unavailable or torque enabled")
+    ticks, target, voltage, current, temp = map(int, data[1:])
+    fields = ["ID", "offset_rad", "encoder_ticks", "target_ticks", "bus_V", "current_A", "temp_C"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", newline="") as stream:
+        writer = csv.writer(stream)
+        if stream.tell() == 0:
+            writer.writerow(fields)
+        writer.writerow([axis, offset, ticks, target, voltage / 10, current / 1000, temp])
+
+
 def bench(port, axis, jog):
     port.write(f"P{axis:02d}\n".encode())
     response = line(port)
@@ -79,12 +98,24 @@ def main():
     group.add_argument("--eye", type=int, choices=range(6))
     group.add_argument("--axis", type=int, choices=range(1, 16))
     parser.add_argument("--jog", choices=["+", "-"])
+    parser.add_argument(
+        "--reference-rad",
+        type=float,
+        help="Log torque-off encoder data with an externally measured CAD offset",
+    )
     args = parser.parse_args()
+    if args.reference_rad is not None and (not args.axis or args.jog):
+        parser.error("Use --reference-rad with one torque-off axis")
     if args.jog and not args.axis:
         parser.error("Select one axis for the unloaded fixture")
     with serial.Serial(args.port, 115200, timeout=4, write_timeout=1) as port:
         time.sleep(2)
         port.reset_input_buffer()
+        if args.reference_rad is not None:
+            reference(
+                port, args.axis, args.reference_rad, Path(f"build/fixture/axis{args.axis:02d}.csv")
+            )
+            return
         if args.axis:
             bench(port, args.axis, args.jog)
             return

@@ -46,13 +46,22 @@ def check(url):
         ]
         if all(Path(f"build/isaac/{name}.npz").is_file() for name in ("velocity", "avoid")):
             scenarios.append(("neural", "Autonomy", "Explore"))
+            scenarios.append(("rover", "Rover", "Watch"))
         for mode, title, phase in scenarios:
             button = page.get_by_role("button", name=title, exact=True)
             button.click()
             expect(button).to_have_attribute("aria-pressed", "true")
             expect(page.locator("#phase")).to_contain_text(phase, timeout=12000)
             assert page.request.get(url + "state").json()["mode"] == mode
-            if mode in ("discover", "neural"):
+            if mode == "rover":
+                page.locator("#map").click()
+                expect(page.locator("#survey")).to_be_visible()
+                assert page.request.get(url + "map").json()["free"]
+                page.locator("#dismiss").click()
+                page.locator("#home").click()
+                expect(page.locator("#home")).to_have_text("Resume")
+                page.locator("#home").click()
+            if mode in ("discover", "neural", "rover"):
                 page.locator("#swatch").fill("#e62481")
                 page.get_by_role("button", name="Show object").click()
                 expect(page.locator("#sample")).to_have_text("Hide object")

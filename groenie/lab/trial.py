@@ -12,6 +12,8 @@ from .explore import MOBILE, Explorer
 from .office import office_sim
 from .patrol import Patrol
 from .policy import WEIGHTS, Walker
+from .recovery import Recovery
+from .rover import Rover
 from .vision import SAMPLE_COLOR, VISION, Tracker, move_props
 
 WALK = 20 * PERIOD
@@ -36,7 +38,7 @@ class Trial:
         self.live = live
         self.duration = {"office": 6000, "observe": 0 if live else 1200}.get(mode, END)
         if mode in MOBILE:
-            self.duration = 0 if live and mode == "neural" else 6000
+            self.duration = 0 if live and mode in ("neural", "rover") else 6000
         if mode in VISION:
             self.duration = 1400
         self.speed = speed if mode in WEIGHTS else 0
@@ -44,6 +46,7 @@ class Trial:
         self.tick = self.quiet = self.limits = 0
         self.tilt = self.peak = 0
         self.result = ""
+        self.recovery = None
         self.phase = "Ready"
         self.sim = s = (
             office_sim(delay=delay, mode=mode)
@@ -54,14 +57,14 @@ class Trial:
         self.home = s.controller.target.copy()
         self.start = s.data.qpos[:2].copy()
         self.walker = Walker(s, networks[mode]) if mode in WEIGHTS else None
-        self.gait = None if mode == "neural" else Gait.load(PROFILE)
+        self.gait = None if mode in ("neural", "rover") else Gait.load(PROFILE)
         self.patrol = self.tracker = self.explorer = None
         if mode == "office":
             s.watch_contacts = True
             self.patrol = Patrol(self.gait, self.home)
         elif mode in MOBILE:
             s.watch_contacts = True
-            self.explorer = Explorer(
+            self.explorer = (Rover if mode == "rover" else Explorer)(
                 mode, self.home, self.gait, s.model.camera("head_camera").fovy[0], sim=s
             )
             if mode == "follow":
@@ -90,7 +93,10 @@ class Trial:
         k = self.tick - SETTLE
         if self.result:
             return
-        if s.desk:
+        if self.recovery:
+            self.phase = "Get up"
+            self.recovery.step(s, self.home)
+        elif s.desk:
             if not self.live and self.tick in (300, 780):
                 s.desk.event("move_ball")
             s.advance()
@@ -142,8 +148,13 @@ class Trial:
             and np.linalg.norm(d.qvel[3:6]) < 0.1
         )
         self.quiet = self.quiet + 1 if still else 0
-        if self.tilt > 45 or d.qpos[2] < 0.075:
-            self.result = "Balance limit"
+        if self.recovery:
+            self.result = "Office contact" if s.environment_contact else self.recovery.result
+        elif self.tilt > 45 or d.qpos[2] < 0.075:
+            if self.mode == "rover" and self.live and not s.environment_contact:
+                self.recovery = Recovery()
+            else:
+                self.result = "Balance limit"
         elif s.environment_contact:
             self.result = "Office contact"
         elif self.tick == self.duration:

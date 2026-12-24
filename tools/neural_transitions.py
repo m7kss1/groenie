@@ -11,14 +11,15 @@ import numpy as np
 
 from groenie.lab.explore import MotionLimits
 from groenie.lab.learn import Course
+from groenie.lab.locomotion import Locomotion
 from groenie.lab.neural import NeuralWalk
 from groenie.lab.stride import bound
 
 
-def simulate(seed):
+def simulate(seed, rover=False):
     limits = MotionLimits()
     s = Course(delay=(16, 20, 24)[seed % 3]).build()
-    m = NeuralWalk(s)
+    m = Locomotion(s) if rover else NeuralWalk(s)
     rng = np.random.default_rng(349 + seed)
     d = s.data
     for _ in range(30):
@@ -68,9 +69,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--first-seed", type=int, default=0)
+    parser.add_argument("--rover", action="store_true")
     args = parser.parse_args()
     with ProcessPoolExecutor(args.workers) as pool:
-        runs = list(pool.map(simulate, range(args.first_seed, args.first_seed + 9)))
+        runs = list(
+            pool.map(simulate, range(args.first_seed, args.first_seed + 9), [args.rover] * 9)
+        )
     for seed, ticks, outcome, peak in runs:
         print(f"Seed {seed}   {ticks / 100:6.2f} s   peak tilt {peak:4.1f}°   {outcome}")
     passed = sum(row[2] == "pass" for row in runs)

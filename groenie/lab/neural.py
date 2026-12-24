@@ -151,6 +151,7 @@ class NeuralWalk(Feedback):
         self.previous = np.zeros(14)
         self.count = self.clipped = 0
         self.balance = self.turn_activity = 0.0
+        self.translate = False
 
     def correct_gravity(self):
         """Trim accumulated gyro drift between bouts of autonomous movement."""
@@ -168,7 +169,7 @@ class NeuralWalk(Feedback):
         yaw_rate = bound(yaw_rate, 0.25)
         if self.recovering:
             speed = yaw_rate = 0.0
-        moving = bool(speed or yaw_rate)
+        moving = bool(speed or yaw_rate or (self.translate and not self.recovering))
         # Slew and heading feedback act on the desired twist, never on a joint.
         if moving:
             if not self.power:

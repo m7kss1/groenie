@@ -272,7 +272,7 @@
         ><b>Groenie</b><span>/ Office</span>
       </div>
       <nav aria-label="Start a shared scenario">
-        <button data-mode="neural">Autonomy</button><button data-mode="discover">Discover</button><button data-mode="explore">Explore</button><button data-mode="follow">Approach</button>
+        <button data-mode="rover">Rover</button><button data-mode="neural">Autonomy</button><button data-mode="discover">Discover</button><button data-mode="explore">Explore</button><button data-mode="follow">Approach</button>
         <button data-mode="v03">Balance</button><button data-mode="v02">Stride</button>
         <button data-mode="office">Patrol</button><button data-mode="track">Follow ball</button
         ><button data-mode="recover">Occlusion</button><button data-mode="select">Pick blue</button>
@@ -290,6 +290,8 @@
     <div id="info" class="row">
       <div class="actions">
         <input id="swatch" aria-label="Object colour" type="color" value="#19c680" hidden />
+        <button id="map" hidden>Map</button>
+        <button id="home" hidden>Go home</button>
         <button id="sample" hidden>Show object</button>
       </div>
       <span id="hint">Connecting to the shared simulation…</span>
@@ -299,6 +301,11 @@
     <div id="meter"><div id="bar"></div></div>
     <div id="notice" role="alert"></div>
     <iframe title="Foxglove Studio" allowfullscreen></iframe>
+    <dialog id="survey">
+      <div class="row"><h2>Local map</h2><button id="dismiss">Close</button></div>
+      <canvas width="600" height="420" style="width: 100%; background: #191c1b" aria-label="Estimated position, route and obstacles"></canvas>
+      <small>Each square is 8 cm. Green shows the route, white marks home, red marks drops and gold marks objects.</small>
+    </dialog>
     <dialog id="results">
       <div class="row">
         <h2>Test results</h2>
@@ -318,6 +325,7 @@
       const $ = (s) => document.querySelector(s),
         buttons = [...document.querySelectorAll("nav button")]
       const hints = {
+        rover: "v11 · Explore the map, show an object or call Groenie home.",
         neural: "v06 · Isaac Lab walking and obstacle avoidance.",
         discover: "v05 · Looking for something new.",
         explore: "v04 · Explore the office and prefer less visited areas.",
@@ -349,9 +357,16 @@
         $("#delay").disabled = recording
         $("#delay").value = s.delay_ms + " ms"
         $("#record").textContent = recording ? "■ Stop" : "● Record"
-        const discovery = mode === "discover" || mode === "neural"
+        const discovery = ["discover", "neural", "rover"].includes(mode)
         $("#swatch").parentElement.style.display = discovery ? "flex" : "none"
         $("#swatch").hidden = $("#sample").hidden = !discovery
+        $("#home").hidden = $("#map").hidden = mode !== "rover"
+        $("#home").textContent = s.returning ? "Resume" : "Go home"
+        $("#home").disabled = !!s.result || busy
+        if ($("#survey").open) {
+          if (mode === "rover") drawMap()
+          else $("#survey").close()
+        }
         $("#swatch").disabled = !!s.presented
         if (s.presented) $("#swatch").value = "#" + s.sample_color
         $("#sample").disabled = busy || !!s.result
@@ -361,7 +376,7 @@
         $("#memory").textContent = $("#memory").title = discovery ? "Memory · " + s.scene : ""
         $("#hint").textContent = !discovery ? hints[mode] :
           s.reason ? "Nemotron · " + s.reason :
-          s.planner === "Local exploration" ? "Start with make nvidia for visual discovery." :
+          s.planner === "Local exploration" && mode !== "rover" ? "Start with make nvidia for visual discovery." :
           hints[mode]
         const mobile = s.controller === "v04"
         const metric =
@@ -381,6 +396,7 @@
           (s.result || s.phase) +
           "  ·  " +
           metric +
+          (mode === "rover" ? " · " + s.mood + (s.object_range_m > 0 && s.visible ? " · " + s.object_range_m.toFixed(2) + " m" : "") : "") +
           (mode === "neural" ? " · v06 · " + s.leg_updates + " leg updates" : "") +
           "  ·  " +
           s.time_s.toFixed(1) +
@@ -419,6 +435,36 @@
         }
       }
       for (const b of buttons) b.onclick = () => start(b.dataset.mode)
+      async function drawMap() {
+        const g = await query("/map")
+        if (!g.xy) return
+        const ctx = $("#survey canvas").getContext("2d")
+        const [x, y] = g.xy.map(v => v / g.cell_m)
+        const size = Math.min(9, 185 / Math.max(1, Math.abs(x), Math.abs(y)))
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.clearRect(0, 0, 600, 420)
+        ctx.translate(300 - x * size, 210 - y * size)
+        ctx.scale(size, size)
+        for (const [cells, fill] of [[g.free,"#364341"], [g.occupied,"#99a5a4"],
+          [g.cliffs,"#ff7658"], [g.path,"#d1f657"], [[[0,0]],"#fff"]]) {
+          ctx.fillStyle = fill
+          for (const [a,b] of cells) ctx.fillRect(a-.47, b-.47, .94, .94)
+        }
+        ctx.fillStyle = "#ffca62"
+        for (const [a,b] of Object.values(g.objects))
+          ctx.fillRect(a/g.cell_m-.6, b/g.cell_m-.6, 1.2, 1.2)
+        ctx.translate(x, y)
+        ctx.rotate(g.heading)
+        ctx.fillStyle = "#d1f657"
+        ctx.beginPath()
+        ctx.moveTo(0,-1.7)
+        ctx.lineTo(-1,1)
+        ctx.lineTo(1,1)
+        ctx.fill()
+      }
+      $("#home").onclick = () => start(mode, "home")
+      $("#map").onclick = () => { $("#survey").showModal(); drawMap() }
+      $("#dismiss").onclick = () => $("#survey").close()
       $("#sample").onclick = () => start(mode, $("#sample").dataset.action)
       $("#record").onclick = () => start(mode, recording ? "stop" : "record")
       $("#delay").onchange = () => start(mode)
@@ -430,7 +476,7 @@
         $("#balance").replaceChildren()
         if (Object.keys(data.balance || {}).length) {
           $("#balance").innerHTML =
-            "<h3>Walking trials passed</h3><table><thead><tr><th>Condition</th><th>v01</th><th>v02</th><th>v03</th><th>v06</th></tr></thead><tbody></tbody></table><small>Stable stop beyond 80 cm, under 15 cm drift and under 15° heading error.</small>"
+            "<h3>Walking trials passed</h3><table><thead><tr><th>Condition</th><th>v01</th><th>v02</th><th>v03</th><th>v06</th><th>v07</th></tr></thead><tbody></tbody></table><small>Stable stop beyond 80 cm, under 15 cm drift and under 15° heading error.</small>"
           const labels = {
             level: "Level floor", push: "Side push", soft: "Soft contact", voltage: "Voltage",
             friction: "Friction", head: "Head mass", "3mm": "3 mm strip", "5mm": "5 mm strip",
@@ -439,7 +485,7 @@
           for (const [test, scores] of Object.entries(data.balance)) {
             const row = $("#balance tbody").insertRow()
             row.insertCell().textContent = labels[test] || test
-            for (const version of ["v01", "v02", "v03","v06"])
+            for (const version of ["v01", "v02", "v03","v06","v07"])
               row.insertCell().textContent = scores[version]?.join(" / ") || "—"
           }
         }

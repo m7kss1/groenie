@@ -8,7 +8,9 @@ WORKERS ?= 4
 help:
 	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
 	@echo "make explore — Explore autonomously with v04, or use SCENARIO=follow"
-	@echo "make nvidia-setup nvidia — Run v06 with Isaac Lab, Cosmos and Nemotron"
+	@echo "make nvidia-setup nvidia — Run v11 with Isaac Lab, Cosmos and Nemotron"
+	@echo "make isaac-setup rover — Launch v11 with CPU vision, object memory and a local map"
+	@echo "make rover-test — Test v11 motion, observations and the virtual sensor link"
 	@echo "make isaac-setup neural — Run v06 without the vision and planning servers"
 	@echo "make neural-test — Check v06 in MuJoCo using the downloaded Isaac Lab weights"
 	@echo "make balance-train — Train a candidate residual policy in simulation"
@@ -77,8 +79,8 @@ mass:
 
 test: firmware
 	ctest --test-dir build/firmware --output-on-failure
-	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06
-	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11
 	uv run --locked python -m pytest -q
 
 clip: firmware
@@ -160,7 +162,7 @@ lab-record: hardware-model lab-models
 	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
 
 lab-test: hardware-model
-	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py model/v06/neural_checks.py --junitxml=build/office/tests.xml
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py model/v06/neural_checks.py model/v11/rover_checks.py --junitxml=build/office/tests.xml
 
 .PHONY: office office-web office-record office-clip office-test office-browser office-benchmark
 SCENARIO ?= office
@@ -217,7 +219,7 @@ neural-test: hardware-model
 	OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v06/isaac_checks.py
 	OPENBLAS_NUM_THREADS=1 $(LAB).validate --neural --workers $(WORKERS) --output build/office/v06.json
 
-nvidia: SCENARIO = neural
+nvidia: SCENARIO = rover
 nvidia: export OPENBLAS_NUM_THREADS = 1
 nvidia: office-web hardware-model
 	@test -f build/office/benchmark.json || $(LAB).benchmark
@@ -231,3 +233,39 @@ balance-train: hardware-model
 
 balance-test: hardware-model
 	OPENBLAS_NUM_THREADS=1 $(LAB).validate --workers $(WORKERS)
+
+.PHONY: rover rover-test rover-endurance rover-train masks-train people-setup fixture-test
+rover: SCENARIO = rover
+rover: office
+
+people-setup:
+	uv venv --allow-existing --python 3.12 build/people/env
+	uv pip install --python build/people/env/bin/python mediapipe==0.10.32
+	build/people/env/bin/python tools/people.py --setup
+
+rover-test: export OPENBLAS_NUM_THREADS = 1
+rover-test: hardware-model
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v11/rover_checks.py model/v11/motion_checks.py tests/test_fixture.py
+	$(LAB).validate --rover --workers $(WORKERS) --output build/office/v07.json
+	uv run --locked --extra lab python -m tools.neural_transitions --rover --workers $(WORKERS)
+
+rover-endurance: hardware-model
+	OPENBLAS_NUM_THREADS=1 GROENIE_PEOPLE=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY)
+
+rover-train: hardware-model
+	WORKERS=$(WORKERS) bash tools/train_cpu.sh walking
+
+masks-train: hardware-model
+	WORKERS=$(WORKERS) bash tools/train_cpu.sh masks
+
+fixture-test: hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.fixture --simulate
+
+.PHONY: shadow-setup
+shadow-setup:
+	uv venv --allow-existing --python 3.12 build/shadow
+	uv pip install --python build/shadow/bin/python pyserial==3.5 'numpy>=2,<3' 'mujoco>=3.4,<4'
+
+.PHONY: rover-demo
+rover-demo: hardware-model
+	OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.rover_demo

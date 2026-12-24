@@ -1,0 +1,18 @@
+[Unit]
+Description=Groenie v11 sensor observer
+After=local-fs.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/groenie
+ExecStart=%h/groenie/build/shadow/bin/python -m tools.shadow --port /dev/groenie-sensors --calibration %h/groenie/build/fixture/sensors.json
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX
+Restart=no
+
+[Install]
+WantedBy=default.target

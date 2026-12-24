@@ -60,9 +60,10 @@ int main() {
     bus.bytes[133] = 8; // 2048 counts
     bus.bytes[144] = 50;
     bus.bytes[146] = 25;
-    for (auto line : {"P15", "A15", "A00", "A16", "A15+", "P01", "+"}) send(line);
+    for (auto line : {"T15", "T01", "P15", "A15", "A00", "A16", "A15+", "P01", "+"}) send(line);
     assert(!active && bus.writes == 0);
     button = true;
+    send("T15"); assert(!active && bus.writes == 0);
     for (int addr : {0, 10, 11, 64, 70, 98, 132, 144, 146}) {
         bus.fail = addr; send("A15");
         assert(!active && !bus.bytes[64]);

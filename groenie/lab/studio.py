@@ -67,6 +67,13 @@ def application(lab, hub, hosts, web=WEB):
     async def office(request):
         return Response(room_glb(), media_type="model/gltf-binary")
 
+    async def local_map(request):
+        trial = lab.trial
+        return JSONResponse(
+            trial.explorer.grid.packet() if trial.mode == "rover" else {},
+            headers={"Cache-Control": "no-store"},
+        )
+
     async def current(request):
         return JSONResponse(
             {**lab.trial.state(), "recording": bool(lab.writer)},
@@ -99,6 +106,8 @@ def application(lab, hub, hosts, web=WEB):
                 lab.trial.presented = action == "show"
                 if lab.trial.presented:
                     lab.trial.sample_color = color
+            elif action == "home" and mode == lab.trial.mode == "rover":
+                lab.trial.explorer.go_home()
             elif action == "stop" and lab.writer:
                 lab.finish("Stopped")
             elif action in ("live", "record"):
@@ -115,7 +124,11 @@ def application(lab, hub, hosts, web=WEB):
     async def report(request):
         path = lab.directory.parent / "benchmark.json"
         balance = {}
-        for validation in (path.with_name("validation.json"), path.with_name("v06.json")):
+        for validation in (
+            path.with_name("validation.json"),
+            path.with_name("v06.json"),
+            path.with_name("v07.json"),
+        ):
             if not validation.is_file():
                 continue
             for record in json.loads(validation.read_text()):
@@ -154,6 +167,7 @@ def application(lab, hub, hosts, web=WEB):
             Route("/layout.json", layout),
             Route("/office.glb", office),
             Route("/state", current),
+            Route("/map", local_map),
             Route("/office.mcap", recording),
             WebSocketRoute("/ws", hub.websocket),
             Mount("/", app=StaticFiles(directory=web)),
@@ -214,7 +228,7 @@ def main():
         if args.record:
             for mode in SCENARIOS if args.scenario == "all" else [args.scenario]:
                 if (
-                    mode == "neural"
+                    mode in ("neural", "rover")
                     and args.scenario == "all"
                     and not all((CACHE / f"{name}.npz").exists() for name in ("velocity", "avoid"))
                 ):

@@ -158,7 +158,7 @@ def caption(crops):
     return captions
 
 
-def discover(items, clearance, previous):
+def discover(items, clearance, previous, context=""):
     """Offer the planner goals grounded in the latest visual memory."""
     memory = []
     skills = {"roam": "Explore further"}
@@ -166,19 +166,20 @@ def discover(items, clearance, previous):
         key, name = item.key, item.name
         if item.missing_s:
             visibility = f"last seen {item.missing_s:.1f}s ago"
-            skills[f"seek_{key}"] = f"Turn to find {key} again"
+            skills[f"seek_{key}"] = f"Turn to find object {key} again"
         else:
             visibility = "visible"
-            skills[f"watch_{key}"] = f"Look at {key} from here"
+            skills[f"watch_{key}"] = f"Look at object {key} from here"
             if clearance > 0.43:
-                skills[f"approach_{key}"] = f"Walk closer to {key}"
+                skills[f"approach_{key}"] = f"Walk closer to object {key}"
         familiarity = "new" if item.studied_s < 0.5 else f"studied for {item.studied_s:.1f}s"
-        memory.append(f"{key} {name}, {visibility}, {familiarity}.")
+        memory.append(f"[ID {key}] {name}, {visibility}, {familiarity}.")
     menu = "\n".join(f"{key} = {value}" for key, value in skills.items())
     answer = plan(
         "Groenie is a curious exploring robot. Pick the most interesting next activity. "
         "Prefer learning about unfamiliar objects, then move on when they are familiar. "
         "Do not repeat a failed search.\n"
+        f"{context}\n"
         f"What you remember: {' '.join(memory)}\nPrevious action: {previous}. "
         f"Free space ahead: {clearance:.2f} m.\nAvailable actions:\n{menu}\n"
         "Reply with an exact action name, then | then up to six words explaining your choice. "

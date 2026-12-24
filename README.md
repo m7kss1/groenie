@@ -1,6 +1,6 @@
-# Groenie v05
+# Groenie v06
 
-Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it explores an office, chooses objects to inspect and remembers what it has seen.
+Groenie is the robot cat mascot for [GroeneAI](https://github.com/groeneai). In MuJoCo, it walks on a learned policy, explores an office and chooses objects to inspect.
 
 [![Groenie in the interactive preview](docs/pages.png)](https://m7kss1.github.io/groenie/)
 
@@ -20,11 +20,12 @@ Open [Foxglove Studio on localhost:8768](http://127.0.0.1:8768/). The first buil
 
 For Tailscale, run `make explore TAILNET=1` and open the URL printed in the terminal.
 
-Switch scenarios in the top bar or start one directly.
+For v06 walking alone, run `make isaac-setup neural` instead of `make explore`. Switch scenarios in the top bar.
 
 | Scenario | What Groenie does | Command |
 | --- | --- | --- |
-| Discover | Uses Cosmos and Nemotron to pick what to inspect. Try **Show object** | [Setup](docs/autonomy.md#nvidia-inference) then `make nvidia` |
+| Autonomy | Isaac Lab policies control the legs and avoid obstacles. Cosmos and Nemotron choose what to inspect. Try **Show object** | [Setup](docs/autonomy.md#nvidia-inference) then `make nvidia` |
+| Discover | Compare the same visual planner with the v03 gait | `make nvidia SCENARIO=discover` |
 | Explore | Walks around furniture and remembers visited areas | `make explore` |
 | Approach | Walks toward the ball, watches it and resumes exploring | `make explore SCENARIO=follow` |
 | Balance | Tests the learned v03 balance policy | `make office SCENARIO=v03` |

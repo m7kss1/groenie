@@ -9,11 +9,12 @@ import mujoco as mj
 from ..navigation import choose_turn
 from .advisor import Advisor
 from .discovery import Discovery
+from .neural import Navigator, NeuralWalk, body_observation
 from .patrol import office_gait
 from .stride import Stride, bound, weights
 from .vision import Tracker
 
-MOBILE = ("v02", "v03", "explore", "follow", "discover")
+MOBILE = ("v02", "v03", "explore", "follow", "discover", "neural")
 
 
 class Visits:
@@ -66,15 +67,52 @@ class Visits:
         )
 
 
+class MotionLimits:
+    """Bound office commands and allow the learned stop to complete on reversals."""
+
+    def __init__(self):
+        self.settle = 0
+
+    def command(self, motor, speed, rate, yaw, pitch):
+        motor.correct_gravity()
+        if speed:
+            rate = bound(rate, 0.10)
+        stopped = not (speed or rate)
+        pivot = abs(motor.speed - speed) > 0.05 and (not speed or not motor.speed)
+        if motor.power and (stopped or pivot or abs(motor.turn - rate) > 0.24):
+            self.settle = 26
+        if self.settle:
+            if not motor.power:
+                self.settle -= 1
+            speed = rate = 0.0
+        if speed or rate:
+            # Tuck the heavy head closer to the body while moving.
+            speed = min(speed, 0.086)
+            rate = bound(rate, 0.16)
+            yaw = bound(yaw, 0.16)
+            pitch = max(0.075, min(0.22, pitch))
+        elif motor.power:
+            # Finish braking before accelerating the heavy camera toward a new goal.
+            yaw = motor.head[1] - motor.home[12]
+            pitch = motor.head[0] - motor.home[11]
+        return speed, rate, yaw, pitch
+
+
 class Explorer:
     """Walk, look around and favour new territory. No access to world poses."""
 
-    def __init__(self, mode, home, gait, fovy):
+    def __init__(self, mode, home, gait, fovy, *, sim=None):
         self.mode = mode
-        self.motor = Stride(home, office_gait(gait), None if mode == "v02" else weights())
-        self.adaptive = mode in ("explore", "follow", "discover")
+        self.navigator = None
+        if mode == "neural":
+            self.motor = NeuralWalk(sim)
+            self.navigator = Navigator()
+            self.limits = MotionLimits()
+        else:
+            self.motor = Stride(home, office_gait(gait), None if mode == "v02" else weights())
+        self.adaptive = mode in ("explore", "follow", "discover", "neural")
         self.tracker = Tracker(home, False, fovy) if mode == "follow" else None
-        self.discovery = Discovery(fovy, home[11]) if mode == "discover" else None
+        self.discovery = Discovery(fovy, home[11]) if mode in ("discover", "neural") else None
         self.advisor = (
             Advisor()
             if self.adaptive and not self.discovery and os.getenv("GROENIE_NVIDIA") == "1"
@@ -221,7 +259,7 @@ class Explorer:
         c.sense(d.sensor("gyro").data, left, right)
         if self.tick % 10 == 0:
             self.observe(sim, eye)
-        if remaining <= 120:
+        if remaining is not None and remaining <= 120:
             request = "Rest", 0.0, 0.0, 0.0, 0.0
         else:
             request = self.command()
@@ -231,6 +269,23 @@ class Explorer:
             self.yaw += bound(yaw - self.yaw, 0.005)
             self.pitch += bound(pitch - self.pitch, 0.003)
             yaw, pitch = self.yaw, self.pitch
+        if self.navigator:
+            if self.tick % 2 == 0:
+                self.navigator.infer(
+                    body_observation(sim, c),
+                    self.scan,
+                    (self.tick % 10) / 100,
+                    self.speed if self.phase in ("Explore", "Approach") else 0.0,
+                    self.rate,
+                )
+            if self.phase in ("Explore", "Approach"):
+                vx, _, wz = self.navigator.command
+                self.speed = min(self.speed, float(vx))
+                # Groenie cannot sidestep. Project the requested turn into its trained range.
+                self.rate = bound(float(wz) * 0.3, 0.22)
+            self.speed, self.rate, yaw, pitch = self.limits.command(
+                c, self.speed, self.rate, yaw, pitch
+            )
         q = c.targets(self.speed, self.rate, yaw, pitch)
         if c.recovering:
             self.phase = "Balance"
@@ -258,4 +313,16 @@ class Explorer:
             "intent": advisor.action if advisor else "",
             "assisted_ticks": self.applied,
             **({"controller": "v05", **self.discovery.state()} if self.discovery else {}),
+            **(
+                {
+                    "controller": "v06",
+                    "leg_policy": "Isaac Lab + Groenie",
+                    "leg_updates": self.motor.count,
+                    "leg_clips": self.motor.clipped,
+                    "nav_updates": self.navigator.count,
+                    "nav_twist": self.navigator.command.tolist(),
+                }
+                if self.navigator
+                else {}
+            ),
         }

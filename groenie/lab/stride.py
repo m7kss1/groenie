@@ -31,26 +31,17 @@ def bound(x, limit):
     return min(limit, max(-limit, x))
 
 
-class Stride:
-    """100 Hz controller. Inputs are body gyro, sole forces and user commands."""
+class Feedback:
+    """Body orientation and contact state shared by both motion controllers."""
 
-    def __init__(self, home, gait: Gait, policy=None):
+    def __init__(self, home):
         self.home = home.copy()
-        self.gait = gait
-        self.gains = (-0.015, 0.65, -0.045, 0.85)
-        self.policy = policy
         self.attitude = np.array([1.0, 0.0, 0.0, 0.0])
         self.rotation = np.zeros(9)
         self.heading = self.pitch = self.roll = self.last_yaw = 0.0
-        self.speed = self.turn = self.power = self.phase = self.steer = 0.0
-        self.head = self.home[11:14].copy()
-        self.residual = np.zeros(3)
         self.loss = self.catches = 0
         self.recovering = False
         self.support = 0.0
-        self.reflex = policy is not None
-        self.catch_pitch = 0.0
-        self.requested_heading = 0.0
         self.gyro = np.zeros(3)
 
     def sense(self, gyro, left, right):
@@ -74,6 +65,22 @@ class Stride:
             self.recovering and min(left, right) > 1 and max(abs(self.pitch), abs(self.roll)) < 0.08
         ):
             self.recovering = False
+
+
+class Stride(Feedback):
+    """100 Hz controller. Inputs are body gyro, sole forces and user commands."""
+
+    def __init__(self, home, gait: Gait, policy=None):
+        super().__init__(home)
+        self.gait = gait
+        self.gains = (-0.015, 0.65, -0.045, 0.85)
+        self.policy = policy
+        self.speed = self.turn = self.power = self.phase = self.steer = 0.0
+        self.head = self.home[11:14].copy()
+        self.residual = np.zeros(3)
+        self.reflex = policy is not None
+        self.catch_pitch = 0.0
+        self.requested_heading = 0.0
 
     def targets(self, speed, yaw_rate, gaze=0.0, down=0.0):
         """Forward m/s, yaw rate in rad/s, gaze and downward tilt in radians."""

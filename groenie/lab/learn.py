@@ -14,6 +14,7 @@ from ..c10 import PROFILE, XML
 from ..servos import Drive
 from ..sim import Simulation
 from ..walking import PERIOD, Gait, trial
+from .neural import NeuralWalk
 from .patrol import office_gait
 from .stride import SHAPE, Stride
 
@@ -56,16 +57,21 @@ class Course:
         m.body("head").mass[:] *= self.mass
         m.body("head").inertia[:] *= self.mass
         mj.mj_setConst(m, s.data)
+        s.reset()  # mj_setConst replaces the actuator home pose with the XML defaults.
         s.watch_contacts = True
         return s
 
 
 class Episode:
-    def __init__(self, course, policy, *, baseline=False):
+    def __init__(self, course, policy, *, baseline=False, neural=False):
         self.baseline = baseline
         self.course = course
         self.sim = course.build()
-        self.motor = Stride(self.sim.controller.target, office_gait(Gait.load(PROFILE)), policy)
+        self.motor = (
+            NeuralWalk(self.sim)
+            if neural
+            else Stride(self.sim.controller.target, office_gait(Gait.load(PROFILE)), policy)
+        )
         self.jitter = self.effort = 0.0
         self.prev = None
         self.tilts = []

@@ -23,6 +23,7 @@ from starlette.staticfiles import StaticFiles
 
 from .. import ROOT
 from .experiments import Lab
+from .neural import CACHE
 from .protocol import Hub
 from .scene import room_glb
 from .server import HERE, interfaces
@@ -85,7 +86,12 @@ def application(lab, hub, hosts, web=WEB):
             mode, action, delay = body.get("mode"), body.get("action"), body.get("delay")
             if mode not in SCENARIOS or type(delay) is not int or delay not in (16, 20, 24):
                 raise ValueError("Invalid scenario or delay")
-            if action in ("show", "hide") and mode == lab.trial.mode == "discover":
+            if (
+                action in ("show", "hide")
+                and mode == lab.trial.mode
+                and lab.trial.explorer
+                and lab.trial.explorer.discovery
+            ):
                 color = body.get("color", lab.trial.sample_color)
                 if not isinstance(color, str) or not re.fullmatch(r"[a-fA-F0-9]{6}", color):
                     raise ValueError("Expected an RGB colour")
@@ -108,9 +114,10 @@ def application(lab, hub, hosts, web=WEB):
 
     async def report(request):
         path = lab.directory.parent / "benchmark.json"
-        validation = path.with_name("validation.json")
         balance = {}
-        if validation.is_file():
+        for validation in (path.with_name("validation.json"), path.with_name("v06.json")):
+            if not validation.is_file():
+                continue
             for record in json.loads(validation.read_text()):
                 versions = balance.setdefault(record["test"], {})
                 score = versions.setdefault(record["version"], [0, 0])
@@ -206,6 +213,13 @@ def main():
     try:
         if args.record:
             for mode in SCENARIOS if args.scenario == "all" else [args.scenario]:
+                if (
+                    mode == "neural"
+                    and args.scenario == "all"
+                    and not all((CACHE / f"{name}.npz").exists() for name in ("velocity", "avoid"))
+                ):
+                    print("Skipping Autonomy. Run make isaac-setup to include it.", file=sys.stderr)
+                    continue
                 lab.begin(mode, delay=args.delay)
                 while lab.writer:
                     lab.advance()

@@ -272,7 +272,7 @@
         ><b>Groenie</b><span>/ Office</span>
       </div>
       <nav aria-label="Start a shared scenario">
-        <button data-mode="discover">Discover</button><button data-mode="explore">Explore</button><button data-mode="follow">Approach</button>
+        <button data-mode="neural">Autonomy</button><button data-mode="discover">Discover</button><button data-mode="explore">Explore</button><button data-mode="follow">Approach</button>
         <button data-mode="v03">Balance</button><button data-mode="v02">Stride</button>
         <button data-mode="office">Patrol</button><button data-mode="track">Follow ball</button
         ><button data-mode="recover">Occlusion</button><button data-mode="select">Pick blue</button>
@@ -318,6 +318,7 @@
       const $ = (s) => document.querySelector(s),
         buttons = [...document.querySelectorAll("nav button")]
       const hints = {
+        neural: "v06 · Isaac Lab walking and obstacle avoidance.",
         discover: "v05 · Looking for something new.",
         explore: "v04 · Explore the office and prefer less visited areas.",
         follow: "v04 · Walk toward the ball, watch it and search if it disappears.",
@@ -348,7 +349,7 @@
         $("#delay").disabled = recording
         $("#delay").value = s.delay_ms + " ms"
         $("#record").textContent = recording ? "■ Stop" : "● Record"
-        const discovery = mode === "discover"
+        const discovery = mode === "discover" || mode === "neural"
         $("#swatch").parentElement.style.display = discovery ? "flex" : "none"
         $("#swatch").hidden = $("#sample").hidden = !discovery
         $("#swatch").disabled = !!s.presented
@@ -380,12 +381,11 @@
           (s.result || s.phase) +
           "  ·  " +
           metric +
+          (mode === "neural" ? " · v06 · " + s.leg_updates + " leg updates" : "") +
           "  ·  " +
           s.time_s.toFixed(1) +
-          " / " +
-          s.duration_s +
-          " s"
-        $("#bar").style.width = (s.time_s / s.duration_s) * 100 + "%"
+          (s.duration_s ? " / " + s.duration_s : "") + " s"
+        $("#bar").style.width = (s.duration_s ? (s.time_s / s.duration_s) * 100 : 0) + "%"
       }
       async function refresh() {
         if (!busy) {
@@ -430,7 +430,7 @@
         $("#balance").replaceChildren()
         if (Object.keys(data.balance || {}).length) {
           $("#balance").innerHTML =
-            "<h3>Walking trials passed</h3><table><thead><tr><th>Condition</th><th>v01</th><th>v02</th><th>v03</th></tr></thead><tbody></tbody></table><small>Stable stop beyond 80 cm, under 15 cm drift and under 15° heading error.</small>"
+            "<h3>Walking trials passed</h3><table><thead><tr><th>Condition</th><th>v01</th><th>v02</th><th>v03</th><th>v06</th></tr></thead><tbody></tbody></table><small>Stable stop beyond 80 cm, under 15 cm drift and under 15° heading error.</small>"
           const labels = {
             level: "Level floor", push: "Side push", soft: "Soft contact", voltage: "Voltage",
             friction: "Friction", head: "Head mass", "3mm": "3 mm strip", "5mm": "5 mm strip",
@@ -439,7 +439,7 @@
           for (const [test, scores] of Object.entries(data.balance)) {
             const row = $("#balance tbody").insertRow()
             row.insertCell().textContent = labels[test] || test
-            for (const version of ["v01", "v02", "v03"])
+            for (const version of ["v01", "v02", "v03","v06"])
               row.insertCell().textContent = scores[version]?.join(" / ") || "—"
           }
         }

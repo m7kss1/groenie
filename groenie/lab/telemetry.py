@@ -3,6 +3,7 @@
 import base64
 import json
 import time
+from collections import deque
 
 import foxglove as fg
 import numpy as np
@@ -24,6 +25,7 @@ from foxglove.messages import (
 from mcap.reader import make_reader
 from mcap_protobuf.decoder import DecoderFactory
 
+from .neural import DIGESTS
 from .policy import REVISION, WEIGHTS
 
 EYE = "/groenie/eye"
@@ -96,7 +98,7 @@ class Stream:
         self.epoch = max(self.last + 10_000_000, time.time_ns())
         self.jpeg = b""
         self.ranges = []
-        self.points = []
+        self.points = deque(maxlen=301)  # Keep a rolling minute in continuous live mode.
         self.sample_color = None
 
     def clock(self, trial):
@@ -138,6 +140,21 @@ class Stream:
         t = self.clock(trial)
         state = trial.state()
         self.send("state", state, t)
+        if trial.mode == "neural" and trial.explorer.motor.count:
+            walk = trial.explorer.motor
+            self.send(
+                "neural",
+                {
+                    "update": walk.count,
+                    "observation": walk.observation.tolist(),
+                    "memory": walk.memory.tolist(),
+                    "balance": float(walk.balance),
+                    "leg_target_rad": sim.controller.target[:10].tolist(),
+                    "navigation_action": trial.explorer.navigator.action.tolist(),
+                    "navigation_twist": trial.explorer.navigator.command.tolist(),
+                },
+                t,
+            )
         d = sim.data
         self.send(
             "imu",
@@ -225,7 +242,10 @@ class Stream:
                     "id": run_id,
                     "body": state["model"],
                     "controller": trial.mode,
-                    "sha256": WEIGHTS.get(trial.mode, ""),
+                    "sha256": DIGESTS["walk"]
+                    if trial.mode == "neural"
+                    else WEIGHTS.get(trial.mode, ""),
+                    **({"weights_sha256": DIGESTS} if trial.mode == "neural" else {}),
                     "revision": REVISION if trial.walker else "",
                     "physics_s": sim.model.opt.timestep,
                     "delay_ms": trial.delay,

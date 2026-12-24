@@ -46,7 +46,12 @@ def courses():
 
 def evaluate(task):
     name, course, version = task
-    sim = Episode(course, weights() if version == "v03" else None, baseline=version == "v01")
+    sim = Episode(
+        course,
+        weights() if version == "v03" else None,
+        baseline=version == "v01",
+        neural=version == "v06",
+    )
     result = sim.run(20)
     return dict(
         test=name,
@@ -67,12 +72,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--output", type=Path, default=Path("build/office/validation.json"))
+    parser.add_argument(
+        "--neural",
+        action="store_true",
+        help="Evaluate v06 with the downloaded Isaac Lab checkpoints",
+    )
     args = parser.parse_args()
+    versions = ("v06",) if args.neural else ("v01", "v02", "v03")
     with ProcessPoolExecutor(args.workers) as pool:
-        rows = list(
-            pool.map(evaluate, [(n, c, v) for n, c in courses() for v in ("v01", "v02", "v03")])
-        )
-    for version in ("v01", "v02", "v03"):
+        rows = list(pool.map(evaluate, [(n, c, v) for n, c in courses() for v in versions]))
+    for version in versions:
         for test in dict.fromkeys(r["test"] for r in rows):
             runs = [r for r in rows if r["test"] == test and r["version"] == version]
             print(
@@ -88,6 +97,8 @@ def main():
     partial = args.output.with_suffix(".partial")
     partial.write_text(json.dumps(rows, indent=2) + "\n")
     partial.replace(args.output)
+    if args.neural and any(not r["passed"] for r in rows if r["test"] == "level"):
+        raise SystemExit("Neural gait failed a level course")
 
 
 if __name__ == "__main__":

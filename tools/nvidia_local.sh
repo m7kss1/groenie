@@ -7,12 +7,24 @@ runtime="$root/runtime"
 version=3d80487134e57d43338150e25b7e2a477cca34cb
 
 case "${1:-}" in
+  isaac-setup)
+    if [[ ! -x "$runtime/bin/python" ]] || ! "$runtime/bin/python" -c 'import numpy,torch' 2>/dev/null; then
+        uv venv --allow-existing --python 3.12 "$runtime"
+        uv pip install --python "$runtime/bin/python" --index https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu'
+        uv pip install --python "$runtime/bin/python" 'numpy==2.5.5'
+    fi
+    exec "$runtime/bin/python" tools/isaac_models.py
+    ;;
+  train)
+    exec "$runtime/bin/python" tools/train_walk.py
+    ;;
   setup)
     bash tools/nvidia_models.sh
     uv venv --allow-existing --python 3.12 "$runtime"
     uv pip install --python "$runtime/bin/python" --index https://download.pytorch.org/whl/cpu \
         'torch==2.10.0+cpu' 'torchvision==0.25.0+cpu'
-    uv pip install --python "$runtime/bin/python" 'transformers==5.27.1' fastapi uvicorn pillow
+    uv pip install --python "$runtime/bin/python" 'transformers==5.27.1' fastapi uvicorn pillow 'numpy==2.5.5'
+    bash "$0" isaac-setup
     if [[ ! -d "$root/llama/.git" ]]; then
         git init -q "$root/llama"
     fi
@@ -32,6 +44,9 @@ case "${1:-}" in
     exec "$runtime/bin/python" tools/cosmos_cpu.py
     ;;
   serve)
+    if [[ " $* " == *" --scenario neural "* ]] && [[ ! -f build/isaac/velocity.npz || ! -f build/isaac/avoid.npz ]]; then
+        bash "$0" isaac-setup
+    fi
     bash "$0" planner &
     planner=$!
     bash "$0" vision &
@@ -51,5 +66,5 @@ case "${1:-}" in
     lab=$!
     wait "$lab"
     ;;
-  *) echo "Use setup, planner, vision or serve" >&2; exit 2 ;;
+  *) echo "Use isaac-setup, train, setup, planner, vision or serve" >&2; exit 2 ;;
 esac

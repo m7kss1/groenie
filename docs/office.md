@@ -1,6 +1,6 @@
 # Groenie office simulator
 
-Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v05, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
+Groenie explores an 8 × 6 m office. [Autonomy](autonomy.md) covers v02 through v06, the moving camera and NVIDIA setup. The two 3D views, head camera, force plot and live state share one simulation clock. Select **Results** to compare walking profiles or open a previous run in a separate tab.
 
 ![The robot centring the blue cube while an orange ball crosses its field of view](office.png)
 
@@ -18,7 +18,7 @@ Open [the lab](http://127.0.0.1:8768/) in a WebGL2 browser. The first launch bui
 | --- | --- |
 | Share one simulation over Tailscale | `make office TAILNET=1` |
 | Start with a moving ball | `make office SCENARIO=track` |
-| Record all nine experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
+| Record all installed experiments without the browser | `make office-record SCENARIO=all DELAY=20` |
 | Film a run with a separate MuJoCo camera | `make office-clip SCENARIO=recover` |
 | Build only the web client | `make office-web` |
 
@@ -28,7 +28,8 @@ The server binds to loopback by default. Tailscale mode adds only the device's T
 
 | Button | CLI value | Duration | What to watch |
 | --- | --- | ---: | --- |
-| Discover | `discover` | 60 s | Start with `make nvidia`. Show an object of your chosen colour and watch the robot select targets from visual memory. |
+| Autonomy | `neural` | Continuous live, 60 s recorded | Use `make nvidia` for v06 or `make isaac-setup neural` for walking and obstacle avoidance alone. |
+| Discover | `discover` | 60 s | Start with `make nvidia SCENARIO=discover`. Show an object of your chosen colour and watch the robot select targets from visual memory. |
 | Explore | `explore` | 60 s | v04 estimates visited cells, surveys the room and chooses turns. |
 | Approach | `follow` | 60 s | v04 approaches a moving ball, stops, searches and resumes exploration. |
 | Balance | `v03` | 60 s | Test the trained feedback policy and ankle reflex. |
@@ -52,7 +53,7 @@ The v01 profile uses the XL330 simulation with delay, voltage and torque limits.
 | --- | ---: |
 | Physics and contact checks | 500 Hz |
 | Joint targets | 100 Hz |
-| `/groenie/state`, `/groenie/joints`, `/groenie/imu` | 50 Hz |
+| `/groenie/state`, `/groenie/joints`, `/groenie/imu`, `/groenie/neural` (v06) | 50 Hz |
 | `/groenie/tf`, `/groenie/view` | 25 Hz |
 | `/groenie/eye`, `/groenie/tof`, `/groenie/depth`, `/groenie/focus`, `/groenie/path` | 5 Hz |
 | `/groenie/scene` | Once per run and on live subscription |
@@ -67,6 +68,7 @@ make office-test
 make office-browser
 ```
 
+* `make neural-test` runs the v06 checkpoints and adds a v06 column to the walking results. Run `make isaac-setup` first.
 * `make test` runs controller tests, lint, formatting and Python checks.
 * `make office-test` tests all three delays in a furnished scene, forces a collision to check the stop condition, tests tracking and recovery from rendered images, validates MCAP range requests and exercises WebSocket subscriptions. It also compares the baseline and office gait. Outputs are `build/office/tests.xml` and `build/office/benchmark.json`.
 * `make office-browser` uses headless Chromium and a separate loopback simulation with temporary recordings. It checks Studio panels, switching targets, recording and opening the replay.

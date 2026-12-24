@@ -37,19 +37,22 @@ def check(url):
         studio = page.frame_locator("iframe")
         expect(studio.get_by_text("Left foot (N)", exact=True).first).to_be_visible(timeout=30000)
         expect(studio.get_by_text("/groenie/eye", exact=True).first).to_be_visible()
-        for mode, title, phase in [
+        scenarios = [
             ("v02", "Stride", "Walk"),
             ("v03", "Balance", "Walk"),
             ("discover", "Discover", "Explore"),
             ("explore", "Explore", "Explore"),
             ("follow", "Approach", "Approach"),
-        ]:
+        ]
+        if all(Path(f"build/isaac/{name}.npz").is_file() for name in ("velocity", "avoid")):
+            scenarios.append(("neural", "Autonomy", "Explore"))
+        for mode, title, phase in scenarios:
             button = page.get_by_role("button", name=title, exact=True)
             button.click()
             expect(button).to_have_attribute("aria-pressed", "true")
             expect(page.locator("#phase")).to_contain_text(phase, timeout=12000)
             assert page.request.get(url + "state").json()["mode"] == mode
-            if mode == "discover":
+            if mode in ("discover", "neural"):
                 page.locator("#swatch").fill("#e62481")
                 page.get_by_role("button", name="Show object").click()
                 expect(page.locator("#sample")).to_have_text("Hide object")

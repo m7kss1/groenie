@@ -16,6 +16,30 @@ Follow the [Ubuntu setup](../README.md#quick-start). Open [Studio](http://127.0.
 
 The commands above need no model servers. Add `TAILNET=1` to share a simulation on a trusted Tailscale network. Anyone who can reach the port can control it.
 
+## Autonomy · v06
+
+**Autonomy** keeps exploring until the operator changes scenarios or a balance or contact limit ends the run. Studio starts another simulated run after a limit. **Record** starts a fresh 60 s trial with a stop at the end. Use **Show object** to offer the camera a new object.
+
+* `make isaac-setup` downloads two NVIDIA Isaac Lab 6.2 MicroDuck checkpoints. [The importer](../tools/isaac_models.py) checks their SHA-256 digests and extracts the inference tensors into `build/isaac`. It uses CPU PyTorch once. [The runtime](../groenie/lab/neural.py) checks the converted weights and runs the networks with NumPy. Missing or modified weights prevent the scenario from starting.
+* `make neural` uses both motion models without visual naming or target selection. For the full system use [NVIDIA inference](#nvidia-inference) below.
+* `make neural-test WORKERS=8` tests turns, mirrored obstacles, a full office recording interval and the 77 walking trials. It writes `build/office/v06.json`. Results in Studio includes both this file and the earlier balance report.
+
+### How it moves
+
+1. **Cosmos3-Edge and Nemotron 3.5 Bolt** use the [visual memory](#discover--v05) to choose between exploring, inspecting, approaching and seeking. RGB proposals, object association, gaze and visited-cell estimates still use conventional code. Without the servers, the robot can keep exploring locally.
+2. **IsaacContrib ObstacleAvoidance Flat** steers forward motion during exploration and approach. The [NVIDIA navigation policy](https://huggingface.co/blog/nvidia/microduck-obstacle-avoidance) processes 1,343 inputs at 50 Hz, including joint feedback, command history and ten samples of the 8×8 range sensor with masks and ages. The simulator updates the sensor at 10 Hz. We average the original and reflected predictions to reduce turn bias. Groenie uses the forward and yaw components. A close obstacle triggers braking and a local turn. Missing depth vetoes travel.
+3. **IsaacMicroDuck Velocity Rough** supplies the frozen normalizer and first three ELU layers of the [Isaac Lab walking policy](https://huggingface.co/blog/nvidia/microduck-isaac-lab-sim-to-real). The original 14-output layer produced excessive heading drift on this body. A [Groenie recurrent head](../model/v06/walk.npz) combines the 128 features with memory, motion intent and support. It predicts three state values and ten leg joint offsets at 100 Hz. A second learned branch uses body pitch and gyro feedback. Heading feedback, a neutral rest pose, servo limits and loss-of-support checks remain active. There is no gait clock, inverse kinematics or v03 controller in the live leg path.
+
+Autonomous runs limit speed to 0.086 m/s, yaw to 0.10 rad/s while walking and 0.16 rad/s in a pivot. The controller finishes braking before changing between walking and pivoting. The heavy camera has a narrower range in motion. Recent turning attenuates the balance branch trained on straight strips. At rest an accelerometer correction limits gyro drift. These command and sensor filters stay outside the leg networks.
+
+In Foxglove, `/groenie/neural` samples the observation, memory, leg targets and steering output at 50 Hz. `/groenie/experiment` identifies the three weight files by digest. Compare targets against delayed positions, current and torque in `/groenie/joints`. The ground-truth path shows the last minute.
+
+### Reproduce the controller
+
+After `make isaac-setup`, run `make neural-train WORKERS=8`. [The teacher](../groenie/lab/demonstrations.py) uses v03 in 120 randomized MuJoCo trials, including changes in speed, turns, stops, latency, friction, contact softness, mass and supply voltage. [Training](../tools/train_walk.py) fits the recurrent head on 90,526 demonstrations for 5,000 optimizer steps. [Cross-entropy search](../groenie/lab/refine.py) then fits the six balance weights for 18 generations on level ground and raised strips. Each generation evaluates 22 candidates on four courses. Outputs stay in `build/isaac/candidate.npz` and `build/isaac/refined.npz`. The deployed model stays unchanged.
+
+`make neural-stress WORKERS=8` exercises the autonomous command limits over nine long sequences of 48 requests each. It alternates forward motion, looking, watching, seeking and turning, with noisy steering and delays of 16, 20 and 24 ms. Each trial stops on a 0.45 rad tilt or if the trunk drops below 85 mm. The floor is flat and the requests replace vision and planning for this test.
+
 ## NVIDIA inference
 
 Groenie reuses the planner and vision model from [NVIDIA's Microduck example](https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck). The [upstream profile](https://github.com/NVIDIA-AI-IOT/Microduck-with-Jetson/blob/38ff56860f17774df2b0a96eb1a92da6d57a4b5c/config/models/jetson-hil.json) separates model inference from walking. This implementation keeps MuJoCo and runs both models locally on a Linux x86-64 CPU.
@@ -27,11 +51,11 @@ make nvidia
 make nvidia-test
 ```
 
-Setup downloads about 12 GB of model weights plus dependencies and builds llama.cpp. Allow 20 GB of storage and 24 GB of available RAM. Set `GROENIE_MODELS` to the same directory for setup and launch to override `build/nvidia`. The two servers bind to loopback. `make nvidia` starts Discover. Use `make nvidia SCENARIO=follow` for the moving ball or `make nvidia SCENARIO=explore` for the v04 explorer. Stop the previous office server first or select a different `OFFICE_PORT`.
+Setup downloads about 12 GB of model weights plus dependencies and builds llama.cpp. Allow 20 GB of storage and 24 GB of available RAM. Set `GROENIE_MODELS` to the same directory for setup and launch to override `build/nvidia`. The two servers bind to loopback. `make nvidia` starts Autonomy. Use `make nvidia SCENARIO=discover` for the earlier controller. Use `make nvidia SCENARIO=follow` for the moving ball or `make nvidia SCENARIO=explore` for the v04 explorer. Stop the previous office server first or select a different `OFFICE_PORT`.
 
 * [Cosmos3-Edge](https://huggingface.co/nvidia/Cosmos3-Edge/tree/09e9b1216e26fbd0e7e3e8472b0b5e5953335c81) uses the Transformers reasoning tower in FP32 on CPU. In Discover it names crops from the head camera. The two v04 experiments still use three scene labels. The image generation components are unused.
 * [Nemotron 3.5 Bolt E2B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB/tree/2d9e14bfc11f514814d65fd3c1f7126ded6cc524) uses the same Q4_K_M weights as the Jetson example. In Discover it selects an action and a specific visual track from current observations and short-term memory. The navigation controller can slow down, stop or veto an approach.
-* [Download script](../tools/nvidia_models.sh) pins revisions and verifies weight hashes. The weights remain subject to the model cards' respective terms. No weights are redistributed here.
+* [Download script](../tools/nvidia_models.sh) pins revisions and verifies weight hashes. The weights remain subject to the model cards' respective terms. The repository includes only the locally trained Groenie parameters.
 
 For existing servers, use [NVIDIA's compatible image-chat API](https://github.com/NVIDIA-AI-IOT/Microduck-with-Jetson/blob/38ff56860f17774df2b0a96eb1a92da6d57a4b5c/docs/vlm-setup.md). Set the URLs to trusted endpoints because the vision service receives simulated camera frames. For the Jetson profile use
 
@@ -40,7 +64,8 @@ export GROENIE_VLM_URL=http://127.0.0.1:18200/v1
 export GROENIE_VLM_MODEL=cosmos3-edge-int4
 export GROENIE_PLANNER_URL=http://127.0.0.1:18080/v1
 export GROENIE_PLANNER_MODEL=nemotron-e2b
-GROENIE_NVIDIA=1 make explore SCENARIO=discover
+make isaac-setup
+GROENIE_NVIDIA=1 make neural
 ```
 
 ## Discover · v05
@@ -77,14 +102,16 @@ Training starts with zero residuals and varies head mass, supply, latency, frict
 
 `make balance-test` compares the deployed controllers in 231 runs and writes `build/office/validation.json`. Open **Results** in Studio to compare the pass counts. Each command lasts 9.6 s plus settling. A pass requires a stable stop, over 80 cm of forward progress, under 15 cm of lateral drift and less than 15° of heading error. This catches robots that merely stop against a strip.
 
-| Condition | v01 | v02 | v03 |
-| --- | ---: | ---: | ---: |
-| Level, 16 / 20 / 24 ms | 3/3 | 3/3 | 3/3 |
-| Lateral push at 12 gait phases | 7/12 | 6/12 | 9/12 |
-| 3 mm strip, development positions | 1/10 | 1/10 | 8/10 |
-| 5 mm strip, development positions | 0/10 | 0/10 | 3/10 |
-| 3 mm strip, new random configurations | 3/12 | 2/12 | 9/12 |
-| 5 mm strip, new random configurations | 1/12 | 0/12 | 2/12 |
-| All conditions, including changes in friction, mass, contact softness and voltage | 32/77 | 30/77 | 51/77 |
+| Condition | v01 | v02 | v03 | v06 |
+| --- | ---: | ---: | ---: | ---: |
+| Level, 16 / 20 / 24 ms | 3/3 | 3/3 | 3/3 | 3/3 |
+| Lateral push at 12 gait phases | 7/12 | 6/12 | 9/12 | 12/12 |
+| 3 mm strip, development positions | 1/10 | 1/10 | 8/10 | 8/10 |
+| 5 mm strip, development positions | 0/10 | 0/10 | 3/10 | 5/10 |
+| 3 mm strip, new random configurations | 3/12 | 2/12 | 9/12 | 11/12 |
+| 5 mm strip, new random configurations | 1/12 | 0/12 | 2/12 | 6/12 |
+| All conditions, including changes in friction, mass, contact softness and voltage | 32/77 | 30/77 | 51/77 | 63/77 |
 
 The independent configurations vary strip position, head mass, voltage, delay and friction with seed 20261223. At 20 ms on level ground, v03 travelled 1.027 m with 13.5 mm lateral drift versus 1.017 m and 5.6 mm for v01. Head tilt variation fell from 3.65° to 2.50° using the small-angle estimate from the head rotation matrix. The 5 mm strip remains unreliable. All results are simulated.
+
+On the straight walking benchmark at 0.106 m/s and 20 ms, v06 travelled 1.009 m with 34 mm of lateral drift, 1.4° of heading error and 4.13° of head tilt variation. Head stability is worse than v03. The v06 controller passed 63 of 77 cases, with seven falls. The 5 mm strips remain difficult at 11 passes out of 22. These are development benchmarks used to compare candidates. They do not predict physical reliability.

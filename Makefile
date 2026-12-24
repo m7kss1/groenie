@@ -8,7 +8,9 @@ WORKERS ?= 4
 help:
 	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
 	@echo "make explore — Explore autonomously with v04, or use SCENARIO=follow"
-	@echo "make nvidia-setup nvidia — Run v05 Discover with Cosmos and Nemotron"
+	@echo "make nvidia-setup nvidia — Run v06 with Isaac Lab, Cosmos and Nemotron"
+	@echo "make isaac-setup neural — Run v06 without the vision and planning servers"
+	@echo "make neural-test — Check v06 in MuJoCo using the downloaded Isaac Lab weights"
 	@echo "make balance-train — Train a candidate residual policy in simulation"
 	@echo "make balance-test — Compare v01 through v03 under disturbances"
 	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all scenarios"
@@ -75,8 +77,8 @@ mass:
 
 test: firmware
 	ctest --test-dir build/firmware --output-on-failure
-	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
-	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06
 	uv run --locked python -m pytest -q
 
 clip: firmware
@@ -158,7 +160,7 @@ lab-record: hardware-model lab-models
 	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
 
 lab-test: hardware-model
-	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py --junitxml=build/office/tests.xml
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py model/v06/neural_checks.py --junitxml=build/office/tests.xml
 
 .PHONY: office office-web office-record office-clip office-test office-browser office-benchmark
 SCENARIO ?= office
@@ -169,6 +171,7 @@ office-web: build/office/studio/index.html
 build/office/studio/index.html: tools/build_studio.sh
 	bash tools/build_studio.sh
 
+office: export OPENBLAS_NUM_THREADS = 1
 office: office-web hardware-model
 	@test -f build/office/benchmark.json || $(LAB).benchmark
 	$(LAB).studio --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
@@ -195,7 +198,27 @@ explore: office
 nvidia-setup:
 	WORKERS=$(WORKERS) bash tools/nvidia_local.sh setup
 
-nvidia: SCENARIO = discover
+.PHONY: isaac-setup neural neural-test neural-train neural-stress
+isaac-setup:
+	bash tools/nvidia_local.sh isaac-setup
+
+neural: SCENARIO = neural
+neural: office
+
+neural-train: hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).demonstrations --workers $(WORKERS)
+	bash tools/nvidia_local.sh train
+	OPENBLAS_NUM_THREADS=1 $(LAB).refine --workers $(WORKERS)
+
+neural-stress: hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.neural_transitions --workers $(WORKERS)
+
+neural-test: hardware-model
+	OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v06/isaac_checks.py
+	OPENBLAS_NUM_THREADS=1 $(LAB).validate --neural --workers $(WORKERS) --output build/office/v06.json
+
+nvidia: SCENARIO = neural
+nvidia: export OPENBLAS_NUM_THREADS = 1
 nvidia: office-web hardware-model
 	@test -f build/office/benchmark.json || $(LAB).benchmark
 	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)

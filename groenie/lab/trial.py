@@ -36,7 +36,7 @@ class Trial:
         self.live = live
         self.duration = {"office": 6000, "observe": 0 if live else 1200}.get(mode, END)
         if mode in MOBILE:
-            self.duration = 6000
+            self.duration = 0 if live and mode == "neural" else 6000
         if mode in VISION:
             self.duration = 1400
         self.speed = speed if mode in WEIGHTS else 0
@@ -54,7 +54,7 @@ class Trial:
         self.home = s.controller.target.copy()
         self.start = s.data.qpos[:2].copy()
         self.walker = Walker(s, networks[mode]) if mode in WEIGHTS else None
-        self.gait = Gait.load(PROFILE)
+        self.gait = None if mode == "neural" else Gait.load(PROFILE)
         self.patrol = self.tracker = self.explorer = None
         if mode == "office":
             s.watch_contacts = True
@@ -62,7 +62,7 @@ class Trial:
         elif mode in MOBILE:
             s.watch_contacts = True
             self.explorer = Explorer(
-                mode, self.home, self.gait, s.model.camera("head_camera").fovy[0]
+                mode, self.home, self.gait, s.model.camera("head_camera").fovy[0], sim=s
             )
             if mode == "follow":
                 move_props(s, mode, 0)
@@ -113,7 +113,8 @@ class Trial:
         elif self.explorer:
             if self.mode == "follow":
                 move_props(s, self.mode, k / 100)
-            self.explorer.step(s, self.eye, self.duration - self.tick)
+            remaining = self.duration - self.tick if self.duration else None
+            self.explorer.step(s, self.eye, remaining)
             self.phase = self.explorer.phase
         elif self.patrol:
             s.step_targets(self.patrol.targets(s, self.duration - self.tick))

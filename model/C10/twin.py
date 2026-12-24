@@ -3,6 +3,8 @@
 import csv
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -18,6 +20,14 @@ GRAMS = {"ring": 5, "camera stack": 8, "lens": 1, "depth": 1.4, "depth package":
 
 def vector(values):
     return " ".join(f"{v:.10g}" for v in values)
+
+
+def publish_xml(root, path):
+    """Allow running simulation workers to reopen the model during a rebuild."""
+    with TemporaryDirectory(dir=path.parent) as temp:
+        staged = Path(temp) / path.name
+        root.write(staged)
+        staged.replace(path)
 
 
 def build():
@@ -68,7 +78,7 @@ def build():
                 fullinertia=vector(inertia[[0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]]),
             )
     xml = OUT / "groenie.xml"
-    root.write(xml)
+    publish_xml(root, xml)
     (OUT / "rig").mkdir(exist_ok=True)
     for i, (name, link, m, color) in enumerate(visuals + list(markings())):
         tag = "visual_" + str(i)
@@ -94,7 +104,7 @@ def build():
         else:
             rgb = [int(color[j : j + 2], 16) / 255 for j in (1, 3, 5)]
             geom.set("rgba", vector(rgb + [1]))
-    root.write(OUT / "groenie-visual.xml")
+    publish_xml(root, OUT / "groenie-visual.xml")
     s = Simulation(visual=False, physics=xml)
     print(
         f"v01 estimate {s.model.body_mass.sum():.3f} kg, HOME COM {s.data.subtree_com[1] * 1000} mm"

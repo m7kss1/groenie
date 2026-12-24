@@ -150,3 +150,25 @@ def test_person_commands_veto_stale_depth_floor_and_hand():
     obs.clear()
     r.tick += 180
     assert r.command()[0] == "Palm stop"
+
+
+def test_time_limit_during_recovery_still_fails():
+    row = {
+        "path_m": 1,
+        "turn_pct": 0,
+        "surveyed_pct": 20,
+        "max_radius_m": 1,
+        "outcome": "Complete",
+        "contact": False,
+        "fall": True,
+    }
+    assert summary([row])["failed"] == 1
+
+
+def test_slow_profile_has_a_distinct_recorded_policy():
+    from groenie.lab.telemetry import rover_hashes
+
+    base = rover_hashes()
+    slow = rover_hashes(True)
+    assert base["policy"] != slow["policy"]
+    assert {k for k in base if base[k] != slow[k]} == {"policy"}

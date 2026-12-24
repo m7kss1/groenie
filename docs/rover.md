@@ -38,7 +38,9 @@ The suite runs seeds 0–99 for 60 seconds each, rotating the simulated bus dela
 
 **Distance** sums the straight segments between positions sampled once per second. A pivot can add some distance. **Turning time** counts the Turn, Orient and Find path states. **Surveyed** counts reachable 10 cm grid cells crossed by low depth rays. The evaluator flood-fills the floor from the start, excluding obstacles with a 12 cm clearance radius and 33 cm height. A cell can be surveyed from across the room. The controller only receives its own estimated map. Neither the layout seed nor the evaluator’s positions enter the policy.
 
-At 20 ms, a [four-minute run](free-roam.csv) with the full camera covered 7.61 m and spent 16.9% of its time turning. A separate 15-minute endurance sample with the fast camera and repeated object presentations covered 32.01 m, surveyed 96.6% of the reachable area and spent 25.5% of its time turning. These are individual runs. The long run missed the 20% turning target.
+In [100 one-minute trials and six return tests](office-trials.csv), Groenie finished every run without a fall or collision. Across layouts 00–99 the median path was 2.74 m, the median farthest distance from the start was 2.08 m and the median turning time was 18.5%. On layouts 00–05 we also requested a return after 28 seconds. Peak displacement before the request ranged from 0.99 to 1.78 m. The final error ranged from 12.1 to 19.2 cm.
+
+At 20 ms, a [four-minute run](free-roam.csv) with the full camera covered 7.61 m and spent 16.9% of its time turning. During v12 development a separate 15-minute run with the fast camera and repeated object presentations covered 32.01 m, surveyed 96.6% of the reachable area and spent 25.5% of its time turning. The long run missed the 20% turning target.
 
 ## What runs where
 
@@ -68,7 +70,7 @@ At 20 ms, a [four-minute run](free-roam.csv) with the full camera covered 7.61 m
 | `make rover-endurance` | A continuous 1,800 s trial with 100 Hz control, 10 Hz ToF and a 160×90 camera every 300 ms. Local perception, no human detector. Fails on contact, a fall, or less than 18 m of accumulated travel sampled at 1 Hz. |
 | `make fixture-test` | Runs the packet decoder, synthetic power checks and the learned controller for 650 ticks. |
 
-Inspect `/groenie/ppo`, `/groenie/neural`, `/groenie/objects`, `/groenie/map`, `/groenie/eye` and `/groenie/state` in Foxglove. The experiment channel records the weight fingerprints. The walking reports are `build/office/v07.json`, `build/office/v16.json` and `build/office/thresholds.json`. The endurance runner writes 30-second samples to `build/office/endurance-20.jsonl`. Use `DELAY=16` or `DELAY=24` for the other servo settings.
+Inspect `/groenie/ppo`, `/groenie/neural`, `/groenie/objects`, `/groenie/map`, `/groenie/eye` and `/groenie/state` in Foxglove. The `/groenie/experiment` channel records the scenario, layout seed (−1 for the original), gait profile and weight fingerprints. The walking reports are `build/office/v07.json`, `build/office/v16.json` and `build/office/thresholds.json`. The endurance runner writes 30-second samples to `build/office/endurance-20.jsonl`. Use `DELAY=16` or `DELAY=24` for the other servo settings.
 
 The robot measures displacement while it turns. When repeated pivots accumulate more than 3.7 radians within 22 cm, the planner temporarily gives up the blocked route. It picks a consistent turn direction, checks the floor and corridor again and resumes frontier planning once it has moved clear. The `detours` counter in the state stream shows how often this happens.
 
@@ -97,6 +99,7 @@ v07 passed all 12 push trials. At 20 ms, separate 5.2 s requests plus a 1.2 s st
 After Isaac setup, use `make rover-train WORKERS=8` and `make masks-train WORKERS=4`. These create a separate environment and write candidates under `build/learning`. No command overwrites deployed weights.
 
 - `make terrain-fit WORKERS=8` runs a seeded cross-entropy search over the v07 actor’s forward column and balance gains. Each generation evaluates 24 candidates on five simulated courses. The 24 ms profile uses `build/learning/terrain/09.json` from the tenth generation. The original weights remain available for comparison.
+- `OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.train_recovery --roll --workers 4` tests 64 roll sequences. Of those that recover at all three delays, it saves the one with the lowest peak load to `build/learning/roll.json`. Candidate 32 reproduced the deployed sequence.
 - PPO samples four 72-tick segments per rollout across five skills, with randomized servo delay, mass, supply, friction, carpet and floor strips. Training uses a value network, generalized advantage estimation and clipped probability ratios. The selected checkpoint was update 30 of 60 with 4,779 segments. Two cross-entropy searches fit camera and balance parameters. Outputs are `stabilized.json` and a separate `rise.json`.
 - MuJoCo provides offline pixel labels for 3,072 randomized images. Training uses 2,560 images. The remaining 512 cover two camera distributions. Held-out pixel IoU at step 2,600 was 0.876 for spheres, 0.875 for cubes and 0.740 for cylinders. The output is `masks.onnx`. Real camera performance is unknown.
 

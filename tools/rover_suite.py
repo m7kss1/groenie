@@ -29,8 +29,10 @@ def run(settings):
             t.step(None)
         info = t.state()
         home_error = float(np.linalg.norm(t.sim.data.qpos[:2] - t.start))
-        outcome = t.result or "Complete"
-        if home_at and not t.result:
+        # A fall near the time limit may still be in the get-up sequence.
+        fell = t.recovery is not None or t.peak >= 45
+        outcome = t.result or ("Fall" if fell else "Complete")
+        if home_at and outcome == "Complete":
             parked = t.phase == "Home" and home_error <= 0.25 and t.quiet >= 15
             outcome = "Home" if parked and outbound >= 0.40 else "Missed home"
         return dict(
@@ -42,7 +44,7 @@ def run(settings):
             **t.survey.state(),
             peak_deg=info["peak_deg"],
             contact=t.sim.environment_contact,
-            fall=t.recovery is not None or t.peak >= 45,
+            fall=fell,
             home_error_m=round(home_error, 3) if home_at else None,
             outward_m=round(outbound, 3) if home_at else None,
             planner=info["planner"],
@@ -62,7 +64,9 @@ def summary(data):
         "contacts": sum(r["contact"] for r in data),
         "falls": sum(r["fall"] for r in data),
         "returned": sum(r["outcome"] == "Home" for r in data),
-        "failed": sum(r["outcome"] not in ("Home", "Complete") for r in data),
+        "failed": sum(
+            r["fall"] or r["contact"] or r["outcome"] not in ("Home", "Complete") for r in data
+        ),
     }
 
 

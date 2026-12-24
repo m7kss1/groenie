@@ -17,7 +17,7 @@ def build():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / "site", OUT)
     shutil.copyfile(ROOT / "groenie/viewer.js", OUT / "viewer.js")
-    for name in ("assembly.jpg", "free-roam.svg", "free-roam.csv"):
+    for name in ("assembly.jpg", "free-roam.svg", "free-roam.csv", "office-trials.csv"):
         shutil.copyfile(ROOT / "docs" / name, OUT / name)
     shutil.copyfile(ROOT / "build/Groenie-v01.zip", OUT / "Groenie-v01.zip")
     shutil.copyfile(ROOT / "build/C10/Groenie-v01.glb", OUT / "Groenie-v01.glb")

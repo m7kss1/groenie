@@ -36,17 +36,6 @@ figure{margin:0}
 #nudge:active{transform:translateY(2px)}
 .controls{display:flex;gap:6px}
 .controls button{flex-grow:1;padding:9px 5px;font-size:13px}
-#modes{min-width:68%}
-#actions button,#jobs button{flex:1}
-#pet,#manual{display:grid;gap:14px}
-#hand{width:100%;height:100px;border:1px dashed #91a993;background:radial-gradient(#bed0bf 1px,transparent 1px) center/14px 14px #eef3ea;position:relative;touch-action:none;cursor:crosshair;overflow:hidden}
-#hand span{padding:5px 9px;background:#eef3ea;font-size:13px}
-#hand i{position:absolute;background:var(--lime);border:2px solid var(--ink);border-radius:50%;width:21px;height:21px;transform:translate(-50%,-50%);box-shadow:0 0 0 7px #c8f43750;display:none}
-#hand.tracking i{display:block}
-#hand.tracking span{visibility:hidden}
-#jobs{margin-top:9px}
-#jobs button[aria-pressed=true]{color:var(--lime)}
-#jobs button:disabled{cursor:default}
 #fps{font:11px var(--mono);color:#4e655a}
 #body{background:#dfe6e2}
 #world{z-index:0}
@@ -123,7 +112,7 @@ figcaption{margin-bottom:7px;color:#4e655a}
       <path d="M29 19 35 25 M35 19 29 25" stroke="#fff5cc" stroke-linecap="round" stroke-width="2"/>
       <path d="M20 30 Q22 33 24 30 Q26 33 28 30" stroke="#fff5cc" fill="none" stroke-width="2"/>
     </svg>
-    Groenie <small>XL330 / C09</small>
+    Groenie <small>XL330 / Calibration</small>
   </div>
   <div class="status" id="status">MuJoCo · starting</div>
 </header>
@@ -135,7 +124,7 @@ figcaption{margin-bottom:7px;color:#4e655a}
       <button id="drive" hidden aria-haspopup="dialog">Servos · <span id="rail"></span></button>
       <button id="cutaway" aria-pressed="false">Remove shell</button>
       <button id="nudge">Nudge</button>
-      <div class="overlay"><h1 id="attention" aria-live="polite">Simulation</h1><span class="metric" id="time">0.00 s</span><span id="fps"></span></div>
+      <div class="overlay"><h1>Servo bench</h1><span class="metric" id="time">0.00 s</span><span id="fps"></span></div>
     </div>
     <nav class="views" id="views" aria-label="View">
       <button value="portrait" aria-pressed="true">Three-quarter</button>
@@ -146,30 +135,10 @@ figcaption{margin-bottom:7px;color:#4e655a}
   </section>
   <aside>
     <div class="row">
-      <div class="controls" id="modes">
-        <button value="pet" aria-pressed="true">Desk pet</button>
-        <button value="manual" aria-pressed="false">Manual</button>
-      </div>
+      <h2>Expression</h2>
       <button id="reset">↺ Reset</button>
     </div>
-    <div id="pet">
-      <div class="controls" id="actions">
-        <button id="presence">I'm here</button>
-        <button id="moveBall">Move ball</button>
-      </div>
-      <button id="hand" aria-label="Offer your hand. Drag or use arrow keys to move it."><span>Drag here to offer your hand</span><i></i></button>
-      <div class="block">
-        <div class="row"><h2>GroeneAI</h2><span class="metric">Simulate a task</span></div>
-        <div class="controls" id="jobs">
-          <button value="start">Start</button>
-          <button value="done">Done</button>
-          <button value="failed">Failed</button>
-        </div>
-      </div>
-    </div>
-    <div id="manual" hidden>
-      <div>
-      <h2>Expression</h2>
+    <div>
       <div id="expressions">
         <button value="idle" aria-pressed="true"><i style="background:#b4d935"></i>Idle</button>
         <button value="curious"><i style="background:#20c6b8"></i>Curious</button>
@@ -190,9 +159,8 @@ figcaption{margin-bottom:7px;color:#4e655a}
       <label>Yaw<input id="yaw" type="range" min="-40" max="40" value="0"><output id="y">0°</output></label>
       <label>Pitch<input id="pitch" type="range" min="-12" max="12" value="0"><output id="p">0°</output></label>
     </div>
-    </div>
     <div class="block">
-      <div class="row"><h2>Sensors</h2><button id="find" hidden>◎ Find ball</button></div>
+      <div class="row"><h2>Sensors</h2><button id="find">◎ Find ball</button></div>
       <div id="error" role="alert"></div>
       <div class="sensors">
         <figure><figcaption>RGB · 640 × 360</figcaption><img id="eye" alt="Robot camera"></figure>
@@ -260,14 +228,14 @@ function angles() {
 }
 let aiming=false
 let nextAim
-async function aim(yaw,pitch,hand=false){
-  nextAim=hand ? ['event',{kind:'hand',yaw,pitch}] : ['aim',{yaw,pitch}]
+async function aim(yaw,pitch){
+  nextAim={yaw,pitch}
   if(aiming)return
   aiming=true
   while(nextAim){
     const target=nextAim
     nextAim=null
-    await Promise.all([control(...target), new Promise(r=>setTimeout(r,45))])
+    await Promise.all([control('aim',target), new Promise(r=>setTimeout(r,45))])
   }
   aiming=false
 }
@@ -275,55 +243,6 @@ function follow(on) {
   following=on
   $('follow').setAttribute('aria-pressed',on)
   $('world').style.cursor=on?'crosshair':''
-}
-let present=false
-function showMode(pet){
-  select('modes',pet?'pet':'manual')
-  $('pet').hidden=!pet
-  $('manual').hidden=$('find').hidden=!!pet
-  const label=pet?.attention||'Manual'
-  if($('attention').textContent!==label) $('attention').textContent=label
-  if(!pet)return
-  if(following)follow(false)
-  present=pet.present
-  $('presence').textContent=present?'Step away':"I'm here"
-  const start=$('jobs').firstElementChild
-  start.disabled=pet.working
-  start.setAttribute('aria-pressed',pet.working)
-  start.textContent=pet.working?'Running':'Start'
-}
-for(const b of $('modes').children)b.onclick=()=>{
-  if(b.getAttribute('aria-pressed')==='true')return
-  nextAim=null
-  follow(false)
-  control('mode',{mode:b.value})
-}
-$('presence').onclick=()=>control('event',{kind:present?'leave':'arrive'})
-$('moveBall').onclick=()=>control('event',{kind:'move_ball'})
-for(const b of $('jobs').children)b.onclick=()=>control('event',{kind:b.value})
-const pad=$('hand')
-let hx=0,hy=0,release
-function offer(x,y){
-  hx=Math.max(-1,Math.min(x,1))
-  hy=Math.max(-1,Math.min(y,1))
-  const dot=pad.querySelector('i')
-  dot.style.left=(50+hx*46)+'%'
-  dot.style.top=(50+hy*40)+'%'
-  pad.classList.add('tracking')
-  clearTimeout(release)
-  release=setTimeout(()=>pad.classList.remove('tracking'),1350)
-  aim(Math.round(34*hx),Math.round(-11*hy),true)
-}
-function drag(e){
-  const r=pad.getBoundingClientRect()
-  offer(((e.clientX-r.left)/r.width-.5)/.46,((e.clientY-r.top)/r.height-.5)/.4)
-}
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);drag(e)}
-pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))drag(e)}
-pad.onclick=e=>{if(e.detail===0)offer(0,0)}
-pad.onkeydown=e=>{
-  const step={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.2],ArrowDown:[0,.2]}[e.key]
-  if(step){e.preventDefault();offer(hx+step[0],hy+step[1])}
 }
 for (const b of $('views').children) b.onclick=()=>{
   view=b.value
@@ -411,7 +330,6 @@ async function refresh(){
     if (data.body && view===angle) $('body').src='data:image/jpeg;base64,'+data.body
     $('eye').src='data:image/jpeg;base64,'+data.eye
     $('time').textContent=data.time_s.toFixed(2)+' s'
-    if(stamp===version || aiming)showMode(data.pet)
     updateDrives(data.drive)
     $('jaw').textContent=(data.joints_rad.mouth*180/Math.PI).toFixed(1)+'°'
     $('feet').textContent=data.feet_N.map(x=>x.toFixed(2)).join(' / ')+' N'

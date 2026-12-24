@@ -8,6 +8,7 @@ import trimesh
 from foxglove.messages import (
     Color,
     CubePrimitive,
+    CylinderPrimitive,
     ModelPrimitive,
     Pose,
     Quaternion,
@@ -22,7 +23,7 @@ from foxglove.messages import (
 from ..c10 import bench_sim
 from ..stream import link_meshes
 from .office import FLOOR, Part, office, rgb
-from .vision import props
+from .vision import SAMPLE_COLOR, props
 
 
 def glb(parts):
@@ -80,22 +81,30 @@ def robot_glbs():
         frame = model.body(model.geom_bodyid[i]).name
         color = model.geom_rgba[i, :3]
         if model.geom_matid[i] == model.material("signal").id:
+            frame = "signal"
             color = model.material("signal").rgba[:3]
         parts[frame].append((xyz, normals, faces, color))
     return {name: glb(meshes) for name, meshes in parts.items()}
 
 
-def scene(stamp, mode):
+def link_frame(name):
+    return "head" if name == "signal" else name
+
+
+def scene(stamp, mode, sample_color=SAMPLE_COLOR):
     objects = []
     for obj in props(mode):
-        r, g, b = rgb(obj.color)
+        r, g, b = rgb(sample_color if obj.name == "sample" else obj.color)
         x, y, z = obj.dimensions
-        sphere = obj.name == "orange_ball"
-        shape = SpherePrimitive if sphere else CubePrimitive
-        primitive = shape(
+        primitive = {
+            "sphere": SpherePrimitive,
+            "box": CubePrimitive,
+            "cylinder": CylinderPrimitive,
+        }[obj.shape](
             pose=Pose(orientation=Quaternion(w=1)),
             size=Vector3(x=x, y=y, z=z),
             color=Color(r=r, g=g, b=b, a=1),
+            **({"top_scale": 1.0, "bottom_scale": 1.0} if obj.shape == "cylinder" else {}),
         )
         objects.append(
             SceneEntity(
@@ -103,8 +112,9 @@ def scene(stamp, mode):
                 frame_id=obj.name,
                 frame_locked=True,
                 timestamp=stamp,
-                spheres=[primitive] if sphere else [],
-                cubes=[] if sphere else [primitive],
+                spheres=[primitive] if obj.shape == "sphere" else [],
+                cubes=[primitive] if obj.shape == "box" else [],
+                cylinders=[primitive] if obj.shape == "cylinder" else [],
             )
         )
     return SceneUpdate(
@@ -113,7 +123,7 @@ def scene(stamp, mode):
             SceneEntity(
                 id=name,
                 timestamp=stamp,
-                frame_id=name,
+                frame_id=link_frame(name),
                 frame_locked=True,
                 models=[
                     ModelPrimitive(

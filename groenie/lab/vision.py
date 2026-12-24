@@ -8,6 +8,7 @@ import numpy as np
 
 from .office import INK, rgb
 
+SAMPLE_COLOR = "19c680"
 VISION = ("track", "recover", "select")
 
 
@@ -17,12 +18,24 @@ class Stimulus:
     color: str
     dimensions: tuple
     position: tuple
+    shape: str = "box"
 
 
 def props(mode):
+    if mode in ("discover", "neural", "rover"):
+        # Static floor objects. Only the simulator and renderer know their poses.
+        return [
+            Stimulus("prop_a", "f7c018", (0.18,) * 3, (0.225, -0.77, 0.09), "sphere"),
+            Stimulus("prop_b", "9640ef", (0.145,) * 3, (-0.225, -0.74, 0.0725)),
+            Stimulus("prop_c", "2e5ad9", (0.15,) * 3, (1.29, -0.35, 0.075)),
+            Stimulus("prop_d", "d83252", (0.16,) * 3, (-1.35, -0.35, 0.08), "sphere"),
+            Stimulus("sample", SAMPLE_COLOR, (0.105, 0.105, 0.15), (0, 0, -2), "cylinder"),
+        ]
+    if mode == "follow":
+        return [Stimulus("orange_ball", "ff4408", (0.112,) * 3, (0, -0.78, 0.22), "sphere")]
     if mode not in VISION:
         return []
-    objects = [Stimulus("orange_ball", "ff4408", (0.112,) * 3, (0, -0.63, 0.24))]
+    objects = [Stimulus("orange_ball", "ff4408", (0.112,) * 3, (0, -0.63, 0.24), "sphere")]
     if mode == "select":
         objects.append(Stimulus("blue_cube", "2653ff", (0.105,) * 3, (0, -0.73, 0.32)))
     if mode == "recover":
@@ -33,22 +46,49 @@ def props(mode):
 def add_props(spec, mode):
     for obj in props(mode):
         body = spec.worldbody.add_body(name=obj.name, pos=obj.position, mocap=True)
-        sphere = obj.name == "orange_ball"
+        size = np.asarray(obj.dimensions) / 2
+        if obj.shape == "cylinder":
+            size = [size[0], size[2], 0]
         body.add_geom(
             name=obj.name,
             group=1,
-            type=mj.mjtGeom.mjGEOM_SPHERE if sphere else mj.mjtGeom.mjGEOM_BOX,
-            size=np.asarray(obj.dimensions) / 2,
+            type={
+                "sphere": mj.mjtGeom.mjGEOM_SPHERE,
+                "box": mj.mjtGeom.mjGEOM_BOX,
+                "cylinder": mj.mjtGeom.mjGEOM_CYLINDER,
+            }[obj.shape],
+            size=size,
             rgba=[*rgb(obj.color), 1],
             contype=1,
             conaffinity=0,
         )
 
 
+def present(sim, show, color=SAMPLE_COLOR):
+    """Place a sample once, as if held up by a person. Send no event to the controller."""
+    pos = sim.data.mocap_pos[sim.model.body("sample").mocapid[0]]
+    if show:
+        sim.model.geom("sample").rgba[:3] = rgb(color)
+        camera = sim.data.camera("head_camera")
+        pos[:] = camera.xpos - 0.47 * camera.xmat.reshape(3, 3)[:, 2]
+        pos[2] = max(0.17, pos[2])
+    else:
+        pos[:] = [0, 0, -2]
+    mj.mj_fwdPosition(sim.model, sim.data)
+
+
 def move_props(sim, mode, t):
     # All stimuli are externally moved, as if presented by a person.
     pose = sim.data.mocap_pos
-    if mode == "recover":
+    if mode == "follow":
+        # A hand presents a ball, takes it away, then shows it again.
+        lift = min(1.0, max(0.0, min(t - 7, 10 - t))) + min(1.0, max(0.0, t - 15))
+        pose[0] = (
+            0.145 * sin(tau * t / 7.0),
+            -0.78 + 0.045 * sin(tau * t / 6),
+            0.215 + 0.55 * lift,
+        )
+    elif mode == "recover":
         pose[0] = (-0.36 * cos(tau * t / 10), -0.68, 0.235)
     elif mode == "select":
         pose[0] = (-0.29 * sin(tau * t / 4.5), -0.53, 0.165 + 0.035 * sin(tau * t / 3))

@@ -66,7 +66,7 @@ class Hub:
         await ws.send_json(
             {
                 "op": "serverInfo",
-                "name": "Groenie v01 · Office",
+                "name": "Groenie · Office",
                 "capabilities": [],
                 "sessionId": self.session,
             }

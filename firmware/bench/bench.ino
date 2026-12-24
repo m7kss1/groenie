@@ -1,5 +1,5 @@
 // OpenRB-150 commissioning fixture. One supported, unloaded XL330-M288-T only.
-// USB line commands P01..P15, A01..A15, +, -, 0, . and X. No EEPROM writes.
+// USB line commands T01..T15, P01..P15, A01..A15, +, -, 0, . and X. No EEPROM writes.
 #ifndef BENCH_TEST
 #include <Arduino.h>
 #include <Dynamixel2Arduino.h>
@@ -75,11 +75,30 @@ void inspect(uint8_t id, bool arm) {
     Serial.println("HOLD");
 }
 
+void readFixture(uint8_t id) {
+    // Unpowered horn reference. Never arm a motor from the sampling command.
+    uint16_t model, volts;
+    int16_t current;
+    int32_t position, goal;
+    uint8_t torque, drive, mode, temperature;
+    if (!fetch(id, 0, model) || model != 1200 || !fetch(id, 64, torque) || torque ||
+        !fetch(id, 10, drive) || drive || !fetch(id, 11, mode) || mode != 3 ||
+        !health(id, position) || !fetch(id, 116, goal) || !fetch(id, 126, current) ||
+        !fetch(id, 144, volts) || !fetch(id, 146, temperature)) {
+        Serial.println("REFUSED check ID, torque and health");
+        return;
+    }
+    Serial.print("SAMPLE "); Serial.print(position); Serial.print(" ");
+    Serial.print(goal); Serial.print(" "); Serial.print(volts); Serial.print(" ");
+    Serial.print(current); Serial.print(" "); Serial.println(temperature);
+}
+
 void handle() {
     if (length == 1 && command[0] == 'X') { stopAxis(); return; }
-    if (!active && length == 3 && (command[0] == 'P' || command[0] == 'A')
+    if (!active && length == 3 && (command[0] == 'P' || command[0] == 'A' || command[0] == 'T')
         && command[1] >= '0' && command[1] <= '1' && command[2] >= '0' && command[2] <= '9') {
         int id = 10*(command[1]-'0') + command[2]-'0';
+        if (id >= 1 && id <= 15 && command[0] == 'T') { readFixture(id); return; }
         if (id >= 1 && id <= 15) { inspect(id, command[0] == 'A'); return; }
     }
     if (!active || length != 1 || !held() || uint32_t(millis()-lastHost) >= hostTimeout) {

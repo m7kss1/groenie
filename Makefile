@@ -6,37 +6,22 @@ WORKERS ?= 4
 
 .PHONY: motion fit clip help setup firmware sim viewer demo check export mass test
 help:
-	@echo "make office — Launch Foxglove Studio and the v01 office patrol on port 8768"
-	@echo "make office-record — Record an office MCAP and GLB, set SCENARIO=all for all four"
-	@echo "make office-test — Test patrol and tracking, then compare two walking profiles"
-	@echo "make office-browser — Check the full Studio in Chromium"
-	@echo "make office-clip — Render an office MP4 with MuJoCo"
-	@echo "make lab — Launch v01 Lab and Foxglove locally, add TAILNET=1 to share"
-	@echo "make lab-record — Record all four experiments to build/lab/runs"
-	@echo "make lab-test — Check recording, replay and policy handling without downloading weights"
-	@echo "make desk-clip — Render a v01 desk companion session in MuJoCo"
-	@echo "make navigate — Autonomous ToF stop, gyro turn and resume in v01 MuJoCo"
-	@echo "make hardware-kit — Generate and check the v01 fit kit, assembly and digital twin"
-	@echo "make hardware-fw — Compile OpenRB and XIAO firmware without flashing"
-	@echo "make v01-clip — Render the tethered v01 prototype walking in MuJoCo"
-	@echo "make walk     — Test the fitted gait and write a trace in build/walk"
-	@echo "make walk-clip — Render the walking trial at real-time speed"
-	@echo "make walk-fit — Run the optional CPU gait search"
-	@echo "make site     — Build the static 3D demo and assembly downloads in build/pages"
-	@echo "make site-check — Exercise the Pages build in Chromium"
-	@echo "make head     — Bundle the first C09 head assembly in build/Groenie-C09-Head-NL.zip"
-	@echo "make motion   — Compare the legacy PD and XL330 drives in build/motion.csv"
-	@echo "make fit      — Check C09 part clearance and mouth travel"
-	@echo "make sim      — Run the studio and MCP on 127.0.0.1:$(PORT)"
-	@echo "make sim TAILNET=1 — Share just the studio over Tailscale"
-	@echo "make viewer   — Open the native MuJoCo viewer"
-	@echo "make demo     — Render all views and telemetry in build/demo"
-	@echo "make clip     — Save a motion clip to build/Groenie-C09.mp4"
-	@echo "make check    — Simulate ten seconds without rendering"
-	@echo "make firmware — Build the C++ controller and host adapter"
-	@echo "make mass     — Estimate the mass and inertia of the printed links"
-	@echo "make export   — Export a standalone positional model to build/groenie.mjb"
-	@echo "make test     — Check the controller, physics, vision and MCP"
+	@echo "Groenie · Rover v11"
+	@echo "  make rover              Run the office on CPU at http://127.0.0.1:8768"
+	@echo "  make rover TAILNET=1    Share the simulation over Tailscale"
+	@echo "  make nvidia-setup nvidia  Add local Cosmos and Nemotron"
+	@echo "  make office-web         Install optional Foxglove Studio and MCAP replay"
+	@echo "  make rover-record SCENARIO=memory  Record object recognition or use SCENARIO=return"
+	@echo "  make verify             Check control, vision, motion, telemetry and the browser"
+	@echo "  make rover-test         Run the Isaac Lab walking benchmarks"
+	@echo "  make rover-endurance    Test 30 minutes of autonomous exploration"
+	@echo "  make fixture-test       Exercise the virtual sensor fixture"
+	@echo "  make hardware-fw        Compile OpenRB and XIAO firmware without flashing"
+	@echo "  make lab                Compare walking policies on port 8766"
+	@echo "See docs/rover.md and docs/office.md for other experiments."
+
+.PHONY: verify
+verify: test office-test console-test
 
 motion: firmware
 	uv run --locked python -m groenie.motion
@@ -71,8 +56,8 @@ mass:
 
 test: firmware
 	ctest --test-dir build/firmware --output-on-failure
-	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
-	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10
+	uv run --locked ruff check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11
+	uv run --locked ruff format --check groenie tests tools model/C06 model/C07 model/C08 model/C09 model/C10 model/v06 model/v11
 	uv run --locked python -m pytest -q
 
 clip: firmware
@@ -132,10 +117,6 @@ navigate: hardware-model
 navigate-clip: hardware-model
 	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.avoidance
 
-.PHONY: desk-clip
-desk-clip: hardware-model
-	uv run --locked --with imageio-ffmpeg==0.6.0 python -m tools.desk_clip
-
 .PHONY: lab lab-models lab-record lab-test
 LAB = uv run --locked --extra lab python -m groenie.lab
 LAB_PORT ?= 8766
@@ -154,19 +135,25 @@ lab-record: hardware-model lab-models
 	$(LAB) record --mode $(MODE) --speed $(SPEED) --delay $(DELAY)
 
 lab-test: hardware-model
-	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py --junitxml=build/office/tests.xml
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/C10/lab_checks.py model/C10/autonomy_checks.py model/v06/neural_checks.py model/v11/rover_checks.py --junitxml=build/office/tests.xml
 
 .PHONY: office office-web office-record office-clip office-test office-browser office-benchmark
 SCENARIO ?= office
 OFFICE_PORT ?= 8768
 
-office-web: build/office/studio/index.html
+.PHONY: console-assets console-test rover-models rover-record
+console-assets: build/office/three/.ready
+
+build/office/three/.ready: tools/console_assets.sh
+	bash tools/console_assets.sh
+
+office-web: console-assets build/office/studio/index.html
 
 build/office/studio/index.html: tools/build_studio.sh
 	bash tools/build_studio.sh
 
-office: office-web hardware-model
-	@test -f build/office/benchmark.json || $(LAB).benchmark
+office: export OPENBLAS_NUM_THREADS = 1
+office: console-assets hardware-model
 	$(LAB).studio --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
 
 office-record: hardware-model
@@ -180,6 +167,87 @@ office-benchmark: hardware-model
 
 office-test: lab-test office-benchmark
 
-office-browser: office-web hardware-model
+office-browser: office-web console-test
+console-test: console-assets hardware-model
 	uv run --locked --extra lab --with playwright==1.66.1 python -m playwright install chromium --only-shell
 	uv run --locked --extra lab --with playwright==1.66.1 python -m tools.office_browser
+
+.PHONY: explore nvidia-setup nvidia nvidia-test balance-train balance-test
+explore: SCENARIO = explore
+explore: office
+
+nvidia-setup:
+	WORKERS=$(WORKERS) bash tools/nvidia_local.sh setup
+
+.PHONY: isaac-setup neural neural-test neural-train neural-stress
+isaac-setup:
+	bash tools/nvidia_local.sh isaac-setup
+
+neural: SCENARIO = neural
+neural: office
+
+neural-train: hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).demonstrations --workers $(WORKERS)
+	bash tools/nvidia_local.sh train
+	OPENBLAS_NUM_THREADS=1 $(LAB).refine --workers $(WORKERS)
+
+neural-stress: hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.neural_transitions --workers $(WORKERS)
+
+neural-test: hardware-model
+	OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v06/isaac_checks.py
+	OPENBLAS_NUM_THREADS=1 $(LAB).validate --neural --workers $(WORKERS) --output build/office/v06.json
+
+nvidia: SCENARIO = rover
+nvidia: export OPENBLAS_NUM_THREADS = 1
+nvidia: console-assets hardware-model
+	bash tools/nvidia_local.sh serve --scenario $(SCENARIO) --port $(OFFICE_PORT) --delay $(DELAY) $(if $(filter 1,$(TAILNET)),--tailnet)
+
+nvidia-test: hardware-model
+	MUJOCO_GL=egl uv run --locked --extra lab python -m tools.nvidia_smoke
+
+balance-train: hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).learn --workers $(WORKERS)
+
+balance-test: hardware-model
+	OPENBLAS_NUM_THREADS=1 $(LAB).validate --workers $(WORKERS)
+
+.PHONY: rover rover-test rover-endurance rover-train masks-train people-setup fixture-test
+rover-models:
+	@test -f build/isaac/velocity.npz && test -f build/isaac/avoid.npz || bash tools/nvidia_local.sh isaac-setup
+
+rover rover-record: SCENARIO = rover
+rover: rover-models office
+rover-record: rover-models office-record
+
+people-setup:
+	uv venv --allow-existing --python 3.12 build/people/env
+	uv pip install --python build/people/env/bin/python mediapipe==0.10.32
+	build/people/env/bin/python tools/people.py --setup
+
+rover-test: export OPENBLAS_NUM_THREADS = 1
+rover-test: rover-models hardware-model
+	MUJOCO_GL=egl uv run --locked --extra lab python -m pytest -q model/v11/rover_checks.py model/v11/motion_checks.py tests/test_fixture.py
+	$(LAB).validate --rover --workers $(WORKERS) --output build/office/v07.json
+	uv run --locked --extra lab python -m tools.neural_transitions --rover --workers $(WORKERS)
+
+rover-endurance: rover-models hardware-model
+	OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2 GROENIE_PEOPLE=0 GROENIE_NVIDIA=0 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.endurance --fast-camera --delay $(DELAY) --output build/office/endurance-$(DELAY).jsonl
+
+rover-train: hardware-model
+	WORKERS=$(WORKERS) bash tools/train_cpu.sh walking
+
+masks-train: hardware-model
+	WORKERS=$(WORKERS) bash tools/train_cpu.sh masks
+
+fixture-test: hardware-model
+	OPENBLAS_NUM_THREADS=1 uv run --locked --extra lab python -m tools.fixture --simulate
+
+.PHONY: shadow-setup
+shadow-setup:
+	uv venv --allow-existing --python 3.12 build/shadow
+	uv pip install --python build/shadow/bin/python pyserial==3.5 'numpy>=2,<3' 'mujoco>=3.4,<4'
+
+.PHONY: rover-demo
+rover-demo: hardware-model
+	OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl uv run --locked --extra lab python -m tools.rover_demo

@@ -10,4 +10,5 @@ if [[ ${1:-} == --install ]]; then
     "$cli" lib install Dynamixel2Arduino@0.8.2 'SparkFun VL53L5CX Arduino Library@1.0.3' 'Adafruit NeoPixel@1.16.0'
 fi
 "$cli" compile --jobs 4 --fqbn OpenRB-150:samd:OpenRB-150 --output-dir build/hardware/bench firmware/bench
+"$cli" compile --jobs 4 --fqbn OpenRB-150:samd:OpenRB-150 --output-dir build/hardware/sensors firmware/sensors
 "$cli" compile --jobs 4 --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=default --output-dir build/hardware/face firmware/face

@@ -3,6 +3,9 @@
 import base64
 import json
 import time
+from collections import deque
+from functools import lru_cache
+from hashlib import sha256
 
 import foxglove as fg
 import numpy as np
@@ -24,6 +27,9 @@ from foxglove.messages import (
 from mcap.reader import make_reader
 from mcap_protobuf.decoder import DecoderFactory
 
+from .. import ROOT
+from .neural import DIGESTS
+from .perception import DIGEST as MASK_DIGEST
 from .policy import REVISION, WEIGHTS
 
 EYE = "/groenie/eye"
@@ -31,17 +37,29 @@ VIEW = "/groenie/view"
 STATE = "/groenie/state"
 
 
+@lru_cache(maxsize=1)
+def rover_hashes():
+    return {
+        **DIGESTS,
+        "masks": MASK_DIGEST,
+        **{
+            name: sha256((ROOT / "model/v07" / (name + ".json")).read_bytes()).hexdigest()
+            for name in ("policy", "rise")
+        },
+    }
+
+
 def schema(value):
     if isinstance(value, dict):
         return {"type": "object", "properties": {k: schema(v) for k, v in value.items()}}
-    if isinstance(value, list):
-        return {"type": "array", "items": schema(value[0])}
+    if isinstance(value, (list, tuple)):
+        return {"type": "array", "items": schema(value[0]) if value else {}}
     if isinstance(value, bool):
         return {"type": "boolean"}
     return {"type": "string" if isinstance(value, str) else "number"}
 
 
-def transforms(sim, stamp, office=False):
+def transforms(sim, stamp, office=False, *, mobile=False):
     links = []
     for i in range(1, sim.model.nbody):
         x, y, z = sim.data.xpos[i]
@@ -56,10 +74,14 @@ def transforms(sim, stamp, office=False):
             )
         )
     if office:
-        tracking = sim.model.nmocap > 0
-        # Pull the camera back for the target sweep without changing the saved layout.
-        x, y, z = (0.34, -0.325, 0.367) if tracking else sim.data.body("trunk").xpos
-        angle = 0.41 if tracking else 0
+        # Frame the presentation area until the robot walks away, then
+        # smoothly follow the trunk. This affects the spectator camera only.
+        center = sim.data.body("trunk").xpos
+        wide = float(sim.model.nmocap > 0)
+        if mobile:
+            wide *= np.clip((0.83 - np.linalg.norm(center[:2])) / 0.36, 0.0, 1.0)
+        x, y, z = center + wide * (np.array([0.34, -0.36, 0.367]) - center)
+        angle = 0.41 * wide
         links.append(
             FrameTransform(
                 timestamp=stamp,
@@ -92,7 +114,9 @@ class Stream:
         self.epoch = max(self.last + 10_000_000, time.time_ns())
         self.jpeg = b""
         self.ranges = []
-        self.points = []
+        self.points = deque(maxlen=301)  # Keep a rolling minute in continuous live mode.
+        self.sample_color = None
+        self.boxes = []
 
     def clock(self, trial):
         self.last = self.epoch + trial.tick * 10_000_000
@@ -133,6 +157,51 @@ class Stream:
         t = self.clock(trial)
         state = trial.state()
         self.send("state", state, t)
+        if trial.mode == "rover" and tick % 10 == 0:
+            walk = trial.explorer.motor
+            mem = trial.explorer.discovery
+            visible = [o for o in mem.objects.values() if o.hits >= 3 and o.last == mem.latest]
+            if tick % 20 == 0:
+                self.boxes = [o.box for o in visible]
+            self.send(
+                "objects",
+                {
+                    "tracks": [
+                        {
+                            "id": o.key,
+                            "label": o.label,
+                            "name": o.name,
+                            "box_px": list(o.box),
+                            "depth_m": o.depth if o.depth is not None else -1.0,
+                            "bearing_rad": o.bearing,
+                        }
+                        for o in visible
+                    ]
+                },
+                t,
+            )
+            self.send(
+                "ppo",
+                {"skill": walk.skill, "action": walk.actions.tolist(), "goal": walk.goal.tolist()},
+                t,
+            )
+        if trial.mode == "rover" and tick % 50 == 0:
+            self.send("map", trial.explorer.grid.packet(), t)
+        if trial.mode in ("neural", "rover") and trial.explorer.motor.count:
+            walk = trial.explorer.motor
+            self.send(
+                "neural",
+                {
+                    "update": walk.count,
+                    "observation": walk.observation.tolist(),
+                    "memory": walk.memory.tolist(),
+                    "balance": float(walk.balance),
+                    "leg_target_rad": sim.controller.target[:10].tolist(),
+                    "navigation_action": trial.explorer.navigator.action.tolist(),
+                    "navigation_twist": trial.explorer.navigator.command.tolist(),
+                },
+                t,
+            )
         d = sim.data
         self.send(
             "imu",
@@ -157,16 +226,17 @@ class Stream:
         if tick % 4 and not trial.result:
             return None
         stamp = Timestamp(*divmod(t, 1_000_000_000))
-        office = trial.patrol is not None or trial.tracker is not None
-        self.message("tf", transforms(sim, stamp, office), t)
+        office = trial.patrol is not None or trial.tracker is not None or trial.explorer is not None
+        self.message("tf", transforms(sim, stamp, office, mobile=trial.explorer is not None), t)
         if office and tick % 20 == 0:
             from .scene import scene, trail
 
             if self.scene is None:
                 self.scene = SceneUpdateChannel("/groenie/scene", context=self.context)
                 self.path = SceneUpdateChannel("/groenie/path", context=self.context)
-            if tick == 0:
-                self.message("scene", scene(stamp, trial.mode), t)
+            if tick == 0 or self.sample_color != trial.sample_color:
+                self.sample_color = trial.sample_color
+                self.message("scene", scene(stamp, trial.mode, self.sample_color), t)
             self.send("focus", trial.focus(), t)
             self.points.append(d.qpos[:2].copy())
             self.message("path", trail(self.points, stamp), t)
@@ -177,8 +247,8 @@ class Stream:
                 CompressedImage(timestamp=stamp, frame_id="head", format="jpeg", data=self.jpeg),
                 t,
             )
-            if sim.desk:
-                detector = sim.desk
+            if trial.ball:
+                detector = trial.ball
                 yaw, pitch = detector.bearing or (0, 0)
                 self.send(
                     "tracking",
@@ -186,9 +256,7 @@ class Stream:
                         "visible": detector.bearing is not None,
                         "yaw_deg": yaw,
                         "pitch_deg": pitch,
-                        "observed_s": -1 if detector.observed_at is None else detector.observed_at,
-                        "interest": detector.pet.interest(d.time),
-                        "attention": detector.pet.attention,
+                        "observed_s": detector.observed_at,
                     },
                     t,
                 )
@@ -219,7 +287,14 @@ class Stream:
                     "id": run_id,
                     "body": state["model"],
                     "controller": trial.mode,
-                    "sha256": WEIGHTS.get(trial.mode, ""),
+                    "sha256": DIGESTS["walk"]
+                    if trial.mode in ("neural", "rover")
+                    else WEIGHTS.get(trial.mode, ""),
+                    **(
+                        {"weights_sha256": rover_hashes() if trial.mode == "rover" else DIGESTS}
+                        if trial.mode in ("neural", "rover")
+                        else {}
+                    ),
                     "revision": REVISION if trial.walker else "",
                     "physics_s": sim.model.opt.timestep,
                     "delay_ms": trial.delay,

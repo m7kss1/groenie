@@ -5,18 +5,51 @@ from math import atan2, degrees
 import numpy as np
 
 from ..c10 import PROFILE, bench_sim
-from ..desk import Desk
+from ..firmware import TICK, Command
 from ..media import Cameras
 from ..walking import PERIOD, SETTLE, Gait
+from .explore import MOBILE, Explorer
 from .office import office_sim
 from .patrol import Patrol
 from .policy import WEIGHTS, Walker
-from .vision import VISION, Tracker, move_props
+from .recovery import Recovery
+from .rover import Rover
+from .scenarios import CATALOG, GUIDED
+from .vision import SAMPLE_COLOR, VISION, Tracker, move_props
 
 WALK = 20 * PERIOD
 END = SETTLE + WALK + 150
 MODES = ("observe", "gait", *WEIGHTS)
-SCENARIOS = ("office", *VISION)
+SCENARIOS = tuple(CATALOG)
+
+
+class CalibrationBall:
+    """Slide the target on its rail. Only camera measurements can steer the head."""
+
+    def __init__(self, eye):
+        self.eye = eye
+        self.destination = float(eye.sim.model.geom("ball").pos[0])
+        self.bearing = None
+        self.observed_at = -1.0
+        eye.sim.autonomous = False
+
+    def move(self):
+        self.destination *= -1
+
+    def step(self, tick):
+        sim = self.eye.sim
+        x = sim.model.geom("ball").pos[0]
+        if x != self.destination:
+            x += np.clip(self.destination - x, -0.18 * TICK, 0.18 * TICK)
+            for name in ("ball", "stand"):
+                sim.model.geom(name).pos[0] = x
+        if tick % 20 == 0:
+            self.bearing = self.eye.ball_bearing()
+            self.observed_at = sim.data.time
+            if self.bearing is not None:
+                sim.set_command(Command("idle", *self.bearing), restart=False)
+        sim.advance()
+        return "Tracking" if self.bearing is not None else "Lost"
 
 
 class Trial:
@@ -28,17 +61,26 @@ class Trial:
         ):
             raise ValueError("Invalid trial settings")
         if live and mode not in ("observe", *SCENARIOS):
-            raise ValueError("Use a standing desk or an office episode for live mode")
+            raise ValueError("Use ball tracking or an office episode for live mode")
+        self.scenario = mode
+        self.challenge = GUIDED[mode]() if mode in GUIDED else None
+        if self.challenge:
+            mode = "rover"
         self.mode = mode
+        self.presented = False
+        self.sample_color = SAMPLE_COLOR
         self.live = live
-        self.duration = {"office": 6000, "observe": 0 if live else 1200}.get(mode, END)
-        if mode in VISION:
-            self.duration = 1400
+        self.duration = 1200 if mode == "observe" else END
+        if self.scenario in CATALOG:
+            self.duration = CATALOG[self.scenario].seconds * 100
+        if live and self.scenario in ("observe", "rover", "neural"):
+            self.duration = 0
         self.speed = speed if mode in WEIGHTS else 0
         self.delay = delay
         self.tick = self.quiet = self.limits = 0
         self.tilt = self.peak = 0
         self.result = ""
+        self.recovery = None
         self.phase = "Ready"
         self.sim = s = (
             office_sim(delay=delay, mode=mode)
@@ -49,18 +91,25 @@ class Trial:
         self.home = s.controller.target.copy()
         self.start = s.data.qpos[:2].copy()
         self.walker = Walker(s, networks[mode]) if mode in WEIGHTS else None
-        self.gait = Gait.load(PROFILE)
-        self.patrol = self.tracker = None
+        self.gait = None if mode in ("neural", "rover") else Gait.load(PROFILE)
+        self.ball = self.patrol = self.tracker = self.explorer = None
         if mode == "office":
             s.watch_contacts = True
             self.patrol = Patrol(self.gait, self.home)
+        elif mode in MOBILE:
+            s.watch_contacts = True
+            self.explorer = (Rover if mode == "rover" else Explorer)(
+                mode, self.home, self.gait, s.model.camera("head_camera").fovy[0], sim=s
+            )
+            if mode == "follow":
+                move_props(s, mode, 0)
         elif mode in VISION:
             self.tracker = Tracker(
                 self.home, mode == "select", s.model.camera("head_camera").fovy[0]
             )
             move_props(s, mode, 0)
         elif mode == "observe":
-            s.desk = Desk(self.eye)
+            self.ball = CalibrationBall(self.eye)
         else:
             # A distant calibration card gives the eye a landmark beyond the test lane.
             s.model.geom_pos[s.model.geom_group == 1, 1] -= 2.8
@@ -68,6 +117,8 @@ class Trial:
             s.autonomous = False
 
     def close(self):
+        if self.explorer:
+            self.explorer.close()
         self.eye.close()
 
     def step(self, on_inference):
@@ -76,11 +127,13 @@ class Trial:
         k = self.tick - SETTLE
         if self.result:
             return
-        if s.desk:
+        if self.recovery:
+            self.phase = "Get up"
+            self.recovery.step(s, self.home)
+        elif self.ball:
             if not self.live and self.tick in (300, 780):
-                s.desk.event("move_ball")
-            s.advance()
-            self.phase = s.desk.pet.attention
+                self.ball.move()
+            self.phase = self.ball.step(self.tick)
         elif self.tracker:
             move_props(s, self.mode, self.tick / 100)
             if self.tick % 10 == 0:
@@ -96,6 +149,16 @@ class Trial:
                 s.step_targets(self.home)
             self.phase = "Ready"
             self.start = d.qpos[:2].copy()
+        elif self.explorer:
+            if self.challenge:
+                self.challenge.before(self)
+            if self.mode == "follow":
+                move_props(s, self.mode, k / 100)
+            remaining = self.duration - self.tick if self.duration else None
+            self.explorer.step(s, self.eye, remaining)
+            self.phase = self.explorer.phase
+            if self.challenge:
+                self.challenge.after(self)
         elif self.patrol:
             s.step_targets(self.patrol.targets(s, self.duration - self.tick))
             self.phase = self.patrol.phase
@@ -122,17 +185,28 @@ class Trial:
             and np.linalg.norm(d.qvel[3:6]) < 0.1
         )
         self.quiet = self.quiet + 1 if still else 0
-        if self.tilt > 45 or d.qpos[2] < 0.075:
-            self.result = "Balance limit"
+        if self.recovery:
+            self.result = "Office contact" if s.environment_contact else self.recovery.result
+        elif self.tilt > 45 or d.qpos[2] < 0.075:
+            if self.scenario == "rover" and self.live and not s.environment_contact:
+                self.recovery = Recovery()
+            else:
+                self.result = "Balance limit"
         elif s.environment_contact:
             self.result = "Office contact"
         elif self.tick == self.duration:
-            if s.desk or self.tracker:
+            if self.challenge:
+                self.result = "Pass" if self.challenge.passed() and self.quiet >= 15 else "Fail"
+            elif self.ball or self.tracker:
                 self.result = "Complete"
             else:
                 self.result = "Settled" if self.quiet >= 15 else "Still moving"
 
     def focus(self):
+        if self.explorer and self.explorer.discovery:
+            return self.explorer.discovery.focus(self.explorer.tick)
+        if self.explorer and self.explorer.tracker:
+            return self.explorer.tracker.metrics()
         return (
             self.tracker.metrics()
             if self.tracker
@@ -151,21 +225,27 @@ class Trial:
         d = s.data
         x, y = d.qpos[:2] - self.start
         rot = d.body("trunk").xmat
+        if self.explorer:
+            details = {**self.focus(), **self.explorer.state()}
+            if self.explorer.discovery:
+                details.update(presented=self.presented, sample_color=self.sample_color)
+        elif self.patrol or self.tracker:
+            details = {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
+        else:
+            details = {
+                "command_m_s": self.speed if SETTLE <= self.tick < SETTLE + WALK else 0,
+                "request_m_s": self.speed,
+            }
         return {
             "model": "v01",
             "mode": self.mode,
+            "scenario": self.scenario,
+            **(self.challenge.state() if self.challenge else {}),
             "phase": self.phase,
             "result": self.result,
             "time_s": self.tick / 100,
             "duration_s": self.duration / 100,
-            **(
-                {"turns": self.patrol.turns if self.patrol else 0, **self.focus()}
-                if self.patrol or self.tracker
-                else {
-                    "command_m_s": self.speed if SETTLE <= self.tick < SETTLE + WALK else 0,
-                    "request_m_s": self.speed,
-                }
-            ),
+            **details,
             "delay_ms": self.delay,
             "forward_m": round(float(-y), 5),
             "left_m": round(float(x), 5),

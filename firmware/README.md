@@ -17,7 +17,7 @@ cmake --build build/core
 4. MuJoCo performs five 2 ms steps per tick. The [drive adapter](../model/servos/README.md) delays angle targets by 20 ms, computes torque and estimates gearbox friction on each step. Read requested angles from `controller.target`. With BAM enabled, `data.ctrl` contains torques in N·m.
 5. Manual idle with spontaneous motion enabled selects glances at intervals of 1.15–3.35 seconds after the first glance. A foot-load difference above 6.6 N can trigger a brief startle. These thresholds are simulation parameters.
 
-In Desk pet mode, the [host policy](../groenie/desk.py) selects the focus. REST keeps a small breath without spontaneous glances. GREET opens the jaw and nods. SLEEPING lowers the head and dims the ring. SAD adds a brief downward tilt. These poses use the same leg solver, motion limits and foot-load reflex as the manual controls.
+On the manual calibration bench, REST keeps a small breath without spontaneous glances. GREET opens the jaw and nods. SLEEPING lowers the head and dims the ring. SAD adds a brief downward tilt. These poses use the same leg solver, motion limits and foot-load reflex as the other expressions.
 
 To add a gesture, update the expression enum, the switch in `perform`, the Python expression table, MCP input schema and studio controls. Run `make test motion` and restart the studio to load the new library. See [Microduck's idle head controller](https://github.com/pollen-robotics/microduck/blob/main/robotd/src/idle_head.rs) for background.
 

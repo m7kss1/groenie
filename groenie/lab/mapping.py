@@ -1,0 +1,206 @@
+"""Local 2D SLAM with stance odometry, gravity-aligned ToF scans and grid routing."""
+
+import heapq
+from collections import Counter
+from math import atan2, cos, hypot, pi, sin
+
+import numpy as np
+
+from ..sim import _RAYS
+
+STEP = 0.08
+DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
+
+
+def angle(x):
+    return (x + pi) % (2 * pi) - pi
+
+
+def cell(point):
+    return tuple(round(v / STEP) for v in point)
+
+
+def frame(orientation, joints):
+    """Head frame in the local map from estimated torso attitude and encoders."""
+    p, y, r = joints[11] - joints[10], joints[12], joints[13]
+    rx = np.array([[1, 0, 0], [0, cos(p), -sin(p)], [0, sin(p), cos(p)]])
+    rz = np.array([[cos(y), -sin(y), 0], [sin(y), cos(y), 0], [0, 0, 1]])
+    ry = np.array([[cos(r), 0, sin(r)], [0, 1, 0], [-sin(r), 0, cos(r)]])
+    return orientation.reshape(3, 3) @ rx @ rz @ ry
+
+
+class Grid:
+    """Map coordinates follow the CAD axes. Forward is negative Y at startup."""
+
+    def __init__(self):
+        self.xy = np.zeros(2)
+        self.correction = np.zeros(2)
+        self.odds = Counter()
+        self.visits = Counter()
+        self.cliffs = set()
+        self.objects = {}
+        self.path = []
+        self.destination = None
+        self.home = False
+        self.danger = False
+        self.scans = self.matches = 0
+        self.anchor = np.zeros(2)
+        self.yaw = 0.0
+        self.floor_clear = False
+        self.obstructed = False
+
+    def align(self, points):
+        # Match only to occupied evidence from earlier viewpoints.
+        if len(points) < 6 or np.linalg.norm(self.xy - self.anchor) < 0.09:
+            return
+        self.anchor = self.xy.copy()
+        cells = {cell(p) for p in points}
+        if len(cells) < 4:
+            return
+        scores = {}
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                scores[dx, dy] = sum(self.odds[x + dx, y + dy] >= 4 for x, y in cells)
+        best = max(scores, key=scores.get)
+        if scores[best] >= max(4, scores[0, 0] + 3):
+            adjustment = 0.3 * STEP * np.array(best)
+            self.xy += adjustment
+            self.correction += adjustment
+            self.matches += 1
+
+    def observe(self, odom, heading, rotation, scan):
+        self.xy = np.asarray(odom) + self.correction
+        self.yaw = heading
+        self.scans += 1
+        rays = _RAYS @ rotation.T
+        dist = np.asarray(scan).ravel()
+        valid = np.isfinite(dist) & (dist >= 0.06) & (dist <= 4)
+        start = self.xy + (rotation @ np.array([0.023, -0.054, 0.0]))[:2]
+        dz = rays[:, 2]
+        # With no downward view, never assume that an unseen floor is traversable.
+        probes = (dz < -0.38) & (abs(_RAYS[:, 0]) < 0.24)
+        z = 0.252 + dz * dist
+        drops = probes & (~valid | (z < -0.065))
+        self.danger = bool(drops.sum() >= 2)
+        self.floor_clear = bool((probes & valid & (np.abs(z) < 0.05)).sum() >= 2)
+        for v in rays[drops]:
+            self.cliffs.add(cell(start - 0.25 * v[:2] / v[2]))
+        points = rays[:, :2] * dist[:, None] + start
+        walls = valid & (z > 0.035) & (z < 0.35)
+        # Casters move below the ToF field of view at short range. Keep earlier
+        # evidence inside the projected walking corridor through the next stop.
+        self.obstructed = bool(np.any(walls & (dist < 0.46) & (abs(_RAYS[:, 0]) < 0.31)))
+        self.align(points[walls])
+        # Reproject from the corrected origin before integrating this frame.
+        new_start = self.xy + (rotation @ np.array([0.023, -0.054, 0.0]))[:2]
+        points += new_start - start
+        start = new_start
+        occupied = {cell(p) for p in points[walls]}
+        free = set()
+        for index in np.flatnonzero(valid & (z < 0.35) & ~drops):
+            length = dist[index]
+            for i in range(1, int(min(2.5, length - 0.04) / STEP) + 1):
+                free.add(cell(start + rays[index, :2] * i * STEP))
+        here = cell(self.xy)
+        self.visits[here] += 1
+        free.add(here)
+        for k in free - occupied:
+            self.odds[k] = max(-8, self.odds[k] - 1)
+        for k in occupied:
+            self.odds[k] = min(10, self.odds[k] + 3)
+        fwd = np.array([sin(heading), -cos(heading)])
+        side = np.array([cos(heading), sin(heading)])
+        for k in self.recent_obstacles():
+            offset = np.array(k) * STEP - self.xy
+            if 0.055 < offset @ fwd < 0.30 and abs(offset @ side) < 0.14:
+                self.obstructed = True
+                break
+
+    def recent_obstacles(self):
+        x, y = cell(self.xy)
+        for i in range(x - 4, x + 5):
+            for j in range(y - 4, y + 5):
+                if self.odds[i, j] >= 4 or (i, j) in self.cliffs:
+                    yield i, j
+
+    def landmark(self, key, bearing, distance):
+        if distance is None:
+            return
+        pos = self.xy + np.array([sin(bearing), -cos(bearing)]) * distance
+        old = self.objects.get(key)
+        self.objects[key] = pos if old is None else 0.65 * old + 0.35 * pos
+
+    def plan(self, target=None):
+        """Shortest safe path to home, a landmark standoff or an unexplored frontier."""
+        start = cell(self.xy)
+        blocked = {k for k, v in self.odds.items() if v >= 2} | self.cliffs
+        unsafe = {(x + i, y + j) for x, y in blocked for i in (-1, 0, 1) for j in (-1, 0, 1)}
+        free = {k for k, v in self.odds.items() if v < 0} - unsafe
+        # A visible straight corridor avoids oscillating between perpendicular
+        # grid edges on the way home. Sample both sides of each diagonal.
+        if target == (0, 0) and start != target:
+            steps = 2 * max(map(abs, start))
+            line = []
+            previous = start
+            for i in range(steps - 1, -1, -1):
+                pos = tuple(round(v * i / steps) for v in start)
+                if pos == previous:
+                    continue
+                x, y = pos
+                crossed = {pos, (previous[0], y), (x, previous[1])} - {start}
+                if not crossed.issubset(free):
+                    break
+                line.append(pos)
+                previous = pos
+            else:
+                self.path = line
+                return self.path
+        queue = [(0, start)]
+        parent = {start: None}
+        cost = {start: 0}
+        candidates = []
+        while queue:
+            d, pos = heapq.heappop(queue)
+            if d != cost[pos]:
+                continue
+            x, y = pos
+            neighbours = [(x + i, y + j) for i, j in DIRECTIONS]
+            if target is not None:
+                error = hypot(x - target[0], y - target[1])
+                if error <= 1.5:
+                    candidates.append((d + error, pos))
+            elif d >= 3 and any(k not in self.odds for k in neighbours):
+                turn = abs(angle(atan2(x - start[0], start[1] - y) - self.yaw))
+                candidates.append((0.18 * d + 3.5 * turn + min(self.visits[pos], 10), pos))
+            for k in neighbours:
+                if k in free and d + 1 < cost.get(k, 1e9):
+                    parent[k] = pos
+                    cost[k] = d + 1
+                    heapq.heappush(queue, (d + 1, k))
+        self.path = []
+        if candidates:
+            end = min(candidates)[1]
+            while end != start:
+                self.path.append(end)
+                end = parent[end]
+            self.path.reverse()
+        return self.path
+
+    def route(self):
+        if not self.path:
+            return None
+        look = self.path[min(2, len(self.path) - 1)]
+        x, y = np.array(look) * STEP - self.xy
+        return angle(atan2(x, -y) - self.yaw)
+
+    def packet(self):
+        return {
+            "cell_m": STEP,
+            "xy": self.xy.tolist(),
+            "heading": self.yaw,
+            "occupied": [list(k) for k, v in self.odds.items() if v >= 2],
+            "free": [list(k) for k, v in self.odds.items() if v < 0],
+            "path": self.path,
+            "cliffs": list(self.cliffs),
+            "objects": {str(k): v.tolist() for k, v in self.objects.items()},
+        }

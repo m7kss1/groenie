@@ -97,6 +97,8 @@ hardware-check: hardware-model
 	uv run --locked python -m tools.walk --c10 --out build/C10/walk
 
 hardware-kit: hardware-check
+	uv run --locked --with lxml==6.0.2 --with networkx==3.5 python -m model.C10.plates
+	uv run --locked --with xlsxwriter==3.2.9 python -m tools.hardware_book
 	uv run --locked python -m tools.hardware_kit
 
 hardware-fw:

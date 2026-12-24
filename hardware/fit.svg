@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760" role="img" aria-labelledby="title description">
+  <title id="title">Groenie v01 first print and XL330 screw projection</title>
+  <desc id="description">Top views of the six printed tools on plate one. Two sections show how to measure screw projection on the thin horn plate with and without a shim.</desc>
+  <style>
+    text{font:18px 'DejaVu Sans',sans-serif;fill:#173b2e}
+    .h{font-size:32px;font-weight:bold}.b{font-size:20px;font-weight:bold}.s{font-size:16px}
+    .part{fill:#dce7df;stroke:#214c3e;stroke-width:1.6}
+    .holes{fill:white;stroke:#214c3e;stroke-width:1.5}
+    .guide{stroke:#6f9483;stroke-width:1.4;stroke-dasharray:6 5;fill:none}
+    .dim{fill:none;stroke-width:1.6;stroke:#173b2e}
+    .pin{fill:#243c37}.warn{fill:#ad3c21;font-weight:bold}
+  </style>
+  <defs>
+    <g id="disc">
+      <circle r="47" class="part"/>
+      <g class="holes"><circle r="15.5"/><circle cx="-30" r="5.85"/><circle cx="30" r="5.85"/><circle cy="-30" r="5.85"/><circle cy="30" r="5.85"/></g>
+      <circle r="30" class="guide"/>
+    </g>
+    <g id="plate">
+      <rect x="-60" y="-95" width="120" height="190" class="part"/>
+      <g class="holes"><circle cy="-37.5" r="41.75"/><circle cx="-40" cy="-75" r="5.85"/><circle cx="40" cy="-75" r="5.85"/><circle cx="-40" cy="75" r="5.85"/><circle cx="40" cy="75" r="5.85"/></g>
+    </g>
+    <g id="screw">
+      <path d="M-39 -30 H-10 V-15 H100 L110 0 100 15 H-10 V30 H-39Q-55 0 -39 -30" class="pin"/>
+      <path d="M0 -15L-7 15M12 -15L5 15M24 -15L17 15M36 -15L29 15M48 -15L41 15M60 -15L53 15M72 -15L65 15M84 -15L77 15M96 -15L89 15M108 -15L101 15" stroke="#90af9e" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="1160" height="760" fill="#fcfcf7"/>
+  <text x="38" y="52" class="h">Groenie / Fit check</text>
+  <text x="1120" y="50" text-anchor="end">v01     /     01-Fit.3mf     /     mm</text>
+  <path d="M38 77H1122 M38 510H1122" stroke="#b5c5b9"/>
+  <text x="40" y="115" class="b">90   M3 insert</text>
+  <text x="407" y="115" class="b">91   Arm</text>
+  <text x="588" y="115" class="b">94   Link</text>
+  <rect x="40" y="141" width="230" height="90" rx="15" class="part"/>
+  <g class="holes"><circle cx="72.5" cy="186" r="9.75"/><circle cx="127.5" cy="186" r="10.25"/><circle cx="182.5" cy="186" r="10.75"/><circle cx="237.5" cy="186" r="8.5"/></g>
+  <use href="#disc" x="455" y="186" transform="translate(-9.1 -3.72) scale(1.02)"/>
+  <use href="#disc" x="633" y="186"/>
+  <g class="s" text-anchor="middle"><text x="73" y="256">3.9</text><text x="128" y="256">4.1</text><text x="183" y="256">4.3</text><text x="238" y="256">3.4</text>
+    <text x="455" y="256">3.0 thick</text><text x="633" y="256">2.8 thick</text></g>
+  <g transform="translate(207 378) scale(.8)">
+    <rect x="-195" y="-135" width="390" height="270" class="part"/>
+    <g class="holes"><circle cy="-37.5" r="46"/><circle cx="-155" cy="-100" r="11.5"/><circle cx="155" cy="-100" r="11.5"/><circle cx="-155" cy="100" r="11.5"/><circle cx="155" cy="100" r="11.5"/>
+      <rect x="-92.5" y="42.5" width="15" height="35"/><rect x="77.5" y="42.5" width="15" height="35"/></g>
+    <path d="M-66.5 -67V-101.5H66.5V-67H51.5V-86.5H-51.5V-67Z M-66.5 67V101.5H66.5V67H51.5V86.5H-51.5V67Z" fill="#4a7263"/>
+    <rect x="-50" y="-85" width="100" height="170" class="guide"/>
+    <path d="M-85 60H85" stroke="#96ac28" stroke-width="19" opacity=".8"/>
+  </g>
+  <text x="400" y="320" class="b">95   Axis cradle</text>
+  <text x="400" y="351">78 × 54 base</text><text x="400" y="379">Ø4.6 holes on 62 × 40</text>
+  <text x="400" y="423" class="s">Shaft up. Keep both ports clear.</text>
+  <text x="400" y="448" class="s">Leave space under the strap.</text>
+  <text x="764" y="115" class="b">92   Plain</text>
+  <text x="959" y="115" class="b">93   Recess</text>
+  <use href="#plate" x="822" y="235"/><use href="#plate" x="1022" y="235"/>
+  <g class="dim"><circle cx="982" cy="160" r="10.75"/><circle cx="1062" cy="160" r="10.75"/><circle cx="982" cy="310" r="10.75"/><circle cx="1062" cy="310" r="10.75"/></g>
+  <g text-anchor="middle">
+    <text x="822" y="359">2.8 seat</text><text x="1022" y="359">1.3 seat</text>
+    <text x="922" y="408">16 × 30 case pattern</text>
+    <text x="922" y="438" class="s">Four Ø2.34 clearance holes</text>
+    <text x="922" y="462" class="s">Ø16.7 centre opening</text>
+  </g>
+  <text x="40" y="552" class="b">94   Check projection away from the motor</text>
+  <text x="1120" y="551" text-anchor="end" class="s">XL330 horn limit   /   3.0 max</text>
+  <g transform="translate(112 630)">
+    <rect x="0" y="-48" width="56" height="96" class="part"/>
+    <use href="#screw" x="10"/>
+    <path d="M56 52V70M56 61H120M120 32V70" class="dim"/>
+    <text x="88" y="89" text-anchor="middle" class="warn">3.2</text>
+  </g>
+  <text x="274" y="613" class="warn">Too long</text>
+  <text x="274" y="644">6.0 − 2.8 = 3.2</text>
+  <text x="274" y="673" class="s">Do not insert into the horn.</text>
+  <g transform="translate(654 630)">
+    <rect x="8" y="-48" width="56" height="96" class="part"/>
+    <rect x="0" y="-40" width="8" height="80" fill="#aac230"/>
+    <use href="#screw" x="10"/>
+    <path d="M64 52V70M64 61H120M120 32V70" class="dim"/>
+    <text x="92" y="89" text-anchor="middle" class="b">2.8</text>
+  </g>
+  <text x="813" y="613" class="b">Trial shim</text>
+  <text x="813" y="644">6.0 − 2.8 − 0.4 = 2.8</text>
+  <text x="813" y="673" class="s">Measure each actual stack.</text>
+  <text x="1120" y="735" class="s" text-anchor="end">Schematic only. Use the CAD files for printing.</text>
+</svg>

@@ -19,3 +19,14 @@ LED5,External current limited 5 V 1 A positive,Ring 5 V + U1 pins 4 10 13 14,Sep
 BYPASS,U1 pin 14,U1 pin 7,100 nF ceramic at IC
 BUFFER,Ring 5 V,Ring GND,1000 uF 10 V electrolytic positive at 5 V
 NC,U1 pins 6 8 11 + ring DOUT + Pololu auxiliary lines,Open,Insulate individual unused outputs
+SENS_3V3,OpenRB 3V3,Pololu 2798 VIN,USB sensor sketch only. All motors and external motor supply disconnected.
+SENS_GND,OpenRB GND,Pololu 2798 GND,Sensor reference
+SENS_SDA,OpenRB SDA,Pololu 2798 SDA,Default I2C address 0x6B
+SENS_SCL,OpenRB SCL,Pololu 2798 SCL,Leave interrupts unconnected
+SENS_3V3,OpenRB 3V3,Left A05 terminal 1,Sensor mode only
+SENS_LEFT,Left A05 terminal 2,OpenRB A0,Left divider output
+SENS_LEFT_RETURN,OpenRB A0,10 kOhm resistor to OpenRB GND,Separate resistor for left
+SENS_3V3,OpenRB 3V3,Right A05 terminal 1,Sensor mode only
+SENS_RIGHT,Right A05 terminal 2,OpenRB A1,Right divider output
+SENS_RIGHT_RETURN,OpenRB A1,10 kOhm resistor to OpenRB GND,Separate resistor for right
+SENS_RUN,OpenRB D3,Isolated dry auxiliary to OpenRB GND,Sensor sketch only. Open when latched off. D2 uses ENABLE above. No motor voltage on logic pins.

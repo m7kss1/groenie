@@ -12,7 +12,9 @@ from groenie.walking import Gait, trial
 from model.C09.check_fit import assembly
 
 from .face import envelopes, optics
+from .fasteners import fasteners
 from .frame import box, chest, frame, motor
+from .loom import measure
 
 MOTORS = [
     "trunk",
@@ -121,7 +123,12 @@ def check():
     for name, _, part in parts:
         assert part.status() == md.Error.NoError and len(part.decompose()) == 1, name
     sight_lines(parts)
+    device_count = len(parts) - n
+    heads = list(fasteners(parts))
+    assert len(heads) == 120
+    parts.extend(heads)
     poses = samples(bench_sim())
+    measure(poses, MOTORS)
     errors = Counter()
     for pose, mats in poses:
         moved = [(k, l, m.transform(mats[l][:3, :])) for k, l, m in parts]
@@ -145,7 +152,7 @@ def check():
     if errors:
         raise ValueError(dict(errors))
     print(
-        f"Clear at {len(poses)} poses across {n} printed pieces and {len(parts) - n} hardware envelopes."
+        f"Clear at {len(poses)} poses across {n} printed pieces and {device_count} devices and {len(heads)} screw heads."
     )
 
 

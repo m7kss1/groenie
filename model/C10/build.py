@@ -9,6 +9,7 @@ import trimesh as tm
 
 from groenie import ROOT
 
+from .bench import tools
 from .check import contents, devices
 
 OUT = ROOT / "build/C10"
@@ -126,6 +127,12 @@ def build():
             )
     for name in ["90_InsertGauge.stl", "91_HornGauge.stl"]:
         shutil.copyfile(C09 / "STL" / name, dest / name)
+    for name, tool in tools():
+        path = dest / (name + ".stl")
+        mesh(tool).export(path)
+        part = tm.load_mesh(path)
+        if not part.is_volume or len(tool.decompose()) != 1 or abs(part.bounds[0, 2]) > 1e-5:
+            raise ValueError(f"Bad bench tool {name}")
     shutil.copyfile(C09 / "Vinyl.svg", OUT / "Vinyl.svg")
     print(f"{len(parts)} instances. All STL files passed the volume check.")
 

@@ -80,7 +80,21 @@ def verify(base):
                 "STL/01_Hood.stl",
                 "Groenie-v01.glb",
                 "hardware/axes.csv",
+                "firmware/sensors/sensors.ino",
+                "print-plan.csv",
+                "walk/loads.csv",
+                "Groenie-build.xlsx",
+                "fasteners.csv",
+                "loom.csv",
             } <= set(kit.namelist())
+        with page.expect_download() as download:
+            page.get_by_role("link", name="first print set").click()
+        with ZipFile(download.value.path()) as kit:
+            assert kit.testzip() is None
+            assert {"01-Fit.3mf", "02-LeftLeg.3mf", "hardware/first-build.md"} <= set(
+                kit.namelist()
+            )
+            assert "STL/01_Hood.stl" not in kit.namelist()
         assert not errors, errors
         browser.close()
 

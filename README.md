@@ -4,7 +4,7 @@ Groenie is a two-legged robot cat and the mascot of [GroeneAI](https://github.co
 
 [![Groenie in three-quarter, front and rear views with both covers fitted](docs/assembly.jpg)](model/C10/README.md)
 
-The [robot](model/C10/README.md) stands 33 cm tall and uses [15 servos](hardware/axes.csv). We test walking in MuJoCo, a physics simulator. The [physical design](hardware/README.md) still needs bench testing.
+The [robot](model/C10/README.md) stands 33 cm tall and uses [15 servos](hardware/axes.csv). Walking is tested in MuJoCo, a physics simulator. The [first build](hardware/first-build.md) starts with one servo and a printed left leg.
 
 ## Quick start
 

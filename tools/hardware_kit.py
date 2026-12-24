@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from groenie import ROOT
+from model.C10.plates import BLANK, FIT, LEG, PLATES, SENSORS
 
 OUT = ROOT / "build/C10"
 
@@ -17,7 +18,8 @@ def bundle():
         parts = list(csv.DictReader(stream))
     assert sum(int(row["quantity"]) for row in parts) == 35
     files = [Path("STL") / (row["part"] + ".stl") for row in parts]
-    files += [Path("STL/90_InsertGauge.stl"), Path("STL/91_HornGauge.stl")]
+    files += [Path("STL") / f"{name}.stl" for name in [*FIT, *SENSORS, BLANK]]
+    files += list(map(Path, [*PLATES, "loom.csv", "fasteners.csv", "print-plan.csv"]))
     for node in ElementTree.parse(OUT / "groenie-visual.xml").iter("mesh"):
         path = Path(node.get("file"))
         assert path.parent == Path("rig")
@@ -31,22 +33,29 @@ def bundle():
             [
                 "parts.csv",
                 "mass.csv",
+                "Groenie-build.xlsx",
                 "groenie.xml",
                 "groenie-visual.xml",
                 "Groenie-v01.glb",
                 "Vinyl.svg",
                 "walk/report.json",
                 "walk/trace.csv",
+                "walk/loads.csv",
             ],
         )
     )
     sources = [
         "hardware/*.md",
         "hardware/*.csv",
-        "hardware/wiring.svg",
+        "hardware/*.svg",
+        "hardware/groenie-shadow.service",
         "hardware/build.sh",
         "firmware/bench/*ino",
         "firmware/face/*ino",
+        "firmware/sensors/*ino",
+        "tools/fixture.py",
+        "tools/shadow.py",
+        "groenie/fixture.py",
         "tools/rig.py",
         "model/C10/*.py",
         "model/C10/*.md",
@@ -63,7 +72,7 @@ def bundle():
             "README.md",
             """# Groenie v01
 
-Start with the [assembly sequence](model/C10/README.md), [fixture wiring](hardware/README.md) and [test record](hardware/acceptance.csv). This is an unpowered fit set and one-axis bench experiment. Walking is simulation only.
+Print 01-Fit.3mf first. Read the [first build guide](hardware/first-build.md) before printing 02-LeftLeg.3mf. Use the [assembly sequence](model/C10/README.md), [fixture wiring](hardware/README.md) and [test record](hardware/acceptance.csv). This is an unpowered fit set and one-axis bench experiment. Walking is simulation only.
 
 Open Groenie-v01.glb for the assembly, parts.csv for print quantities and STL for millimeter-scale parts. Keep the rig folder next to groenie-visual.xml. The firmware source is included without preflashed settings. Build from the [main branch](https://github.com/m7kss1/groenie/tree/main).
 """,
@@ -77,6 +86,34 @@ Open Groenie-v01.glb for the assembly, parts.csv for print quantities and STL fo
             for path in matched:
                 kit.write(path, path.relative_to(ROOT))
     with ZipFile(dest) as kit:
+        trial = OUT.parent / "Groenie-first-build.zip"
+        with ZipFile(trial, "w", ZIP_DEFLATED) as small:
+            small.writestr(
+                "README.md",
+                """# Groenie / First print
+
+Open [first-build.md](hardware/first-build.md). Start with 01-Fit.3mf only.
+02-LeftLeg.3mf is a later mock-up. STL files are alternatives to the plates.
+The full assembly and electronics instructions are in the [repository](https://github.com/m7kss1/groenie/tree/main/hardware).
+""",
+            )
+            for name in [
+                *PLATES,
+                "hardware/first-build.md",
+                "Groenie-build.xlsx",
+                "hardware/BOM.csv",
+                "hardware/axes.csv",
+                "hardware/acceptance.csv",
+                "fasteners.csv",
+                "hardware/fit.svg",
+                "loom.csv",
+                "LICENSE",
+                *(f"STL/{part}.stl" for part in [*FIT, *LEG, BLANK, *SENSORS]),
+            ]:
+                small.writestr(name, kit.read(name))
+        with ZipFile(trial) as small:
+            assert small.testzip() is None
+        print(f"Verified small print set in {trial}")
         assert len(kit.namelist()) == len(set(kit.namelist()))
         assert kit.testzip() is None
         print(f"Verified {len(kit.namelist())} entries in {dest}")

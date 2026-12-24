@@ -15,6 +15,7 @@ AXES = {
 }
 # Joint output is on local -X. XL330 case screw centers span 16 by 30.
 PLATE = 2.8
+HORN_PADS = ((6, 0), (-6, 0), (0, 6), (0, -6))
 PADS = [(a, b) for a in (-8, 8) for b in (-22.5, 7.5)]
 
 
@@ -46,10 +47,13 @@ def horn(i):
     return local(i, along_x(9.4, PLATE, -14.5 - PLATE / 2))
 
 
-def drill_horn(part, i):
+def drill_horn(part, i, spotface=False):
     holes = along_x(3.1, 8, -16)
-    for y, z in ((6, 0), (-6, 0), (0, 6), (0, -6)):
+    for y, z in HORN_PADS:
         holes += along_x(1.17, 8, -16, y, z)
+        if spotface:
+            # The sloping shin and foot webs would tilt a washer. Leave the disc intact.
+            holes += along_x(2.25, 4, -14.5 - PLATE - 2, y, z)
     return part - local(i, holes)
 
 
@@ -99,7 +103,7 @@ def frame():
         cap += flange(roll, -1)
         cap = drill_case(drill_horn(cap, yaw), roll, -1, True)
         # Leave a 3 mm shoulder. Flush horn screws must clear the roll housing.
-        for y, z in ((6, 0), (-6, 0), (0, 6), (0, -6)):
+        for y, z in HORN_PADS:
             cap -= local(yaw, along_x(2.2, 2.4, -18.7, y, z))
         yield "21_Yaw_" + suffix, side + "_yaw", cap
         hip = horn(roll) + horn(pitch)
@@ -113,12 +117,12 @@ def frame():
         shin = flange(ankle) + M.batch_hull(
             [horn(knee), local(ankle, box((PLATE, 14, 3), (12.9, 0, -22.5)))]
         )
-        shin = drill_case(drill_horn(shin, knee), ankle) - motor(ankle)
+        shin = drill_case(drill_horn(shin, knee, spotface=True), ankle) - motor(ankle)
         yield "24_Shin_" + suffix, side + "_shin", shin
         # Bonding pad on the top surface of the C09 TPU sole.
         shoe = horn(ankle) + box((3, 17, 14), (sign * 60, -1.26, 15))
         shoe += box((36, 41, 2.6), (sign * 43.2, -2.26, 7.8))
-        yield "25_Foot_" + suffix, side + "_foot", drill_horn(shoe, ankle)
+        yield "25_Foot_" + suffix, side + "_foot", drill_horn(shoe, ankle, spotface=True)
     neck = M.batch_hull([flange(6), flange(7)])
     yield "26_Neck", "neck", drill_case(drill_case(neck, 6), 7)
     tilt = horn(7) + horn(8)

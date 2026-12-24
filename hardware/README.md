@@ -1,6 +1,6 @@
 # Groenie v01 · Tethered prototype
 
-**First purchase** — one loose [XL330-M288-T](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/), sample screws and inserts. Print gauges 90 and 91, then one yaw bracket and one thigh before ordering a full set. [BOM.csv](BOM.csv) includes NL search links and manufacturer drawings. Confirm the exact SKU and contents. None of the physical checks has been signed off.
+Start with the [first build guide](first-build.md) and [parts list for the Netherlands](BOM.csv). Print the gauges, measure one loose motor and mock up the left leg. All physical checks are pending. Run `make hardware-kit` for `build/Groenie-first-build.zip` and the full `build/Groenie-v01.zip`.
 
 The v01 kit uses 15 stock XL330-M288-T envelopes. The [ID map](axes.csv) follows the C++ axis order. The motor numbers in the CAD file are separate zero-based envelope references. The measured tick and direction columns are intentionally blank. Never use a MuJoCo angle as an absolute servo position.
 
@@ -13,8 +13,8 @@ See the [v11 sensor fixture and passive observer](v11.md) for IMU, foot sensing 
 [Point-to-point net list](wiring.csv) · [OpenRB-150 manual](https://emanual.robotis.com/docs/en/parts/controller/openrb-150/) · [DYNAMIXEL control table](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/)
 
 1. Support the mechanism and remove the horn load. Disconnect power before changing connectors. Use an enclosed, isolated bench source with adjustable current limiting. Verify polarity, 5.0 V and cutoff operation with a meter before connecting a motor. A DC-rated latching disconnect physically opens motor supply positive. Mount F1 by the source. Check wire, connector, fuse and interrupt ratings against the actual source. No exposed mains work is required.
-2. With the OpenRB jumper on **VIN (DXL)**, feed terminal VIN and return. Start with a 1.0 A bench limit for one unloaded axis. Brownout or current limiting ends the test. The library enables the DXL supply FET when starting Serial1. A powered bus and an enabled motor are separate states. USB provides the host link. Use one keyed ROBOTIS TTL cable. Verify pins 1 ground, 2 VDD and 3 data from the manufacturer's view. Connect a normally open hold switch from D2 to GND.
-3. At 5 V the [XL330 specification](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/#specifications) gives 1.47 A at stall. Fifteen times that is 22.05 A. That arithmetic indicates the scale of a fault. It does not specify a continuous supply or a permissible board current. **Connect one motor only on this fixture.** A full-body power distribution board, harness ampacity, transient logging and branch protection still require electrical validation. Leave the old NP-F550 space empty. Do not feed a two-cell pack directly into the XL330 rail.
+2. With the OpenRB jumper on **VIN (DXL)**, feed terminal VIN and return. Start with a 1.0 A bench limit for one unloaded axis. Brownout or current limiting ends the test. The library enables the DXL supply FET when starting Serial1. A powered bus and an enabled motor are separate states. USB provides the host link. The [OpenRB manual](https://emanual.robotis.com/docs/en/parts/controller/openrb-150/) lists 3 A for the DYNAMIXEL ports. Do not multiply this by the number of sockets. Use one keyed ROBOTIS TTL cable. Verify pins 1 ground, 2 VDD and 3 data from the manufacturer's view. Connect a normally open hold switch from D2 to GND.
+3. At 5 V the [XL330 specification](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/#specifications) gives 1.47 A at stall. Fifteen times that is 22.05 A. That arithmetic indicates the scale of a fault. It does not specify a continuous supply or a permissible board current. **Connect one motor only on this fixture.** The [simulated full-body walk](v11.md#tether-layout-under-review) reached an estimated 4.13 A at one physics step. A full-body power distribution board, harness ampacity, transient logging and branch protection still require electrical validation. Leave the old NP-F550 space empty. Do not feed a two-cell pack directly into the XL330 rail.
 4. The second USB cable goes to the [XIAO ESP32S3 Sense](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/). Install the supplied camera. Run D4/D5 to SDA/SCL on [Pololu 3417](https://www.pololu.com/product/3417). Its pull-ups follow VIN, so use 3.3 V on VIN. The breakout can draw 150 mA at peak. Verify the 3V3 rail under camera and depth load before closing the head.
 5. The [12-pixel eye](https://www.adafruit.com/product/1643) has its own regulated 5 V rail. The [AHCT125N](https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf) on the bench translates D0 from 3.3 V. Wire unused inputs and enables per the CSV. Join face grounds, keeping supply positives separate. Observe the [NeoPixel resistor, bypass, polarity and power sequencing guidance](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices). Disconnect the data lead before powering the ring down if the controller stays powered.
 
@@ -24,17 +24,19 @@ Keep motors unpowered. Mark each end with the ID from the map. Route the left bu
 
 ## Firmware and first power
 
-Install [Arduino CLI](https://arduino.github.io/arduino-cli/) and run these commands from the repository root. The first installs pinned cores and libraries and compiles both targets. Subsequent builds need only the second command.
+Install [Arduino CLI](https://arduino.github.io/arduino-cli/) and run these commands from the repository root. The first installs pinned cores and libraries and compiles three sketches. Subsequent builds need only the second command.
 
 ```bash
 bash hardware/build.sh --install
 make hardware-fw
 ```
 
-Connect one identified board at a time for flashing, with motors and LED power disconnected. Find its actual USB port with `arduino-cli board list`. Replace PORT below. The next commands are separate operations for the corresponding boards.
+Connect one identified board at a time for flashing, with motors and LED power disconnected. Find its actual USB port with `arduino-cli board list`. Replace PORT below. Choose exactly one OpenRB sketch. Uploading the sensor sketch replaces the motor bench sketch. The final line is for the XIAO on its own port.
 
 ```bash
 arduino-cli upload -p PORT --fqbn OpenRB-150:samd:OpenRB-150 --input-dir build/hardware/bench
+# Sensor-only alternative for the same OpenRB board, with all motors disconnected
+arduino-cli upload -p PORT --fqbn OpenRB-150:samd:OpenRB-150 --input-dir build/hardware/sensors
 arduino-cli upload -p PORT --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=default --input-dir build/hardware/face
 ```
 

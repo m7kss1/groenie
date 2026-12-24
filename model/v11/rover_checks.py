@@ -224,7 +224,10 @@ def test_rover_records_controller_map_and_visual_tracks(monkeypatch, tmp_path):
         assert packets["/groenie/map"]["free"]
         assert len(packets["/groenie/ppo"]["action"]) == 7
         assert packets["/groenie/objects"]["tracks"]
-        assert "masks" in packets["/groenie/experiment"]["weights_sha256"]
+        meta = packets["/groenie/experiment"]
+        assert {"masks", "policy", "rise", "roll"} <= meta["weights_sha256"].keys()
+        assert meta["scenario"] == "rover" and meta["floor_seed"] == -1
+        assert meta["gait_profile"] == "standard"
     finally:
         lab.close()
 

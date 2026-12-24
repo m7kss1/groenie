@@ -74,6 +74,8 @@ def main():
                 sample = json.dumps(
                     {
                         **t.state(),
+                        "fall": t.recovery is not None or t.peak >= 45,
+                        "contact": t.sim.environment_contact,
                         "wall_s": round(time.monotonic() - before, 1),
                         "path_m": round(path, 2),
                         "phases": phases,
@@ -87,10 +89,12 @@ def main():
         t.close()
         if args.output:
             args.output.write_text("".join(row + "\n" for row in samples))
+    if t.result or t.recovery is not None or t.peak >= 45 or t.sim.environment_contact:
+        raise SystemExit(1)
     if args.home_at:
-        if t.result or t.phase != "Home" or np.linalg.norm(last - t.start) > 0.25 or path < 0.25:
+        if t.phase != "Home" or np.linalg.norm(last - t.start) > 0.25 or path < 0.25:
             raise SystemExit(1)
-    elif t.result or path < 0.01 * args.seconds:
+    elif path < 0.01 * args.seconds:
         raise SystemExit(1)
 
 

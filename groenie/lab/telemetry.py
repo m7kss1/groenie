@@ -290,6 +290,9 @@ class Stream:
                     "id": run_id,
                     "body": state["model"],
                     "controller": trial.mode,
+                    "scenario": trial.scenario,
+                    "floor_seed": state.get("floor_seed", -1),
+                    "gait_profile": state.get("gait_profile", ""),
                     "sha256": DIGESTS["walk"]
                     if trial.mode in ("neural", "rover")
                     else WEIGHTS.get(trial.mode, ""),

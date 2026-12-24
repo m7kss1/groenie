@@ -1,11 +1,13 @@
 """Exercise the actual Pages bundle under a project subpath with no studio."""
 
+import csv
 import os
 import shutil
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from statistics import median
 from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
@@ -51,6 +53,15 @@ def verify(base):
         assert "0.00 m walked" in page.locator("#distance").inner_text()
         page.locator("#time").press("End")
         assert page.locator("#elapsed").inner_text() == "4:00"
+        with page.expect_download() as trials:
+            page.get_by_role("link", name="Trial data").click()
+        with trials.value.path().open(newline="") as rows:
+            data = list(csv.DictReader(rows))
+        roam = [r for r in data if not r["home_at_s"]]
+        assert [int(r["seed"]) for r in roam] == list(range(100))
+        assert all(r["contact"] == r["fall"] == "False" for r in roam)
+        distance = median(float(r["path_m"]) for r in roam)
+        assert f"{distance:.2f} m" in page.locator("#route").inner_text()
         with page.expect_download() as download:
             page.get_by_role("link", name="Download build kit").click()
         with ZipFile(download.value.path()) as kit:
